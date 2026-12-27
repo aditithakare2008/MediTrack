@@ -1,0 +1,655 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Dashboard — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Live in-page reminder notification area (populated dynamically when a dose is due) -->
+  <div id="live-reminder-toast-container"></div>
+
+  <!-- 1. Patient Welcome / Profile Section -->
+  <section class="card card-meditrack patient-hero-banner p-4 mb-4" aria-label="Patient Profile">
+    <div class="row align-items-center g-3">
+      <div class="col-md-8">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span class="badge bg-primary text-white rounded-pill px-3 py-1">
+            <i class="bi bi-heart-pulse me-1"></i>Patient Portal
+          </span>
+          <span class="text-muted small">
+            <i class="bi bi-calendar3 me-1"></i>{{ today.strftime('%A, %d %B %Y') }}
+          </span>
+        </div>
+        <h2 class="fw-bold text-dark mb-1">Welcome back, {{ current_user.full_name }}</h2>
+        <p class="text-muted mb-3">
+          Track today's scheduled medicines, respond to reminders, and review your adherence progress.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('patient_reminders') }}" class="btn btn-primary-meditrack btn-sm rounded-pill px-3">
+            <i class="bi bi-alarm me-1"></i> Open Reminders
+            {% if upcoming_pending|length > 0 %}
+              <span class="badge bg-white text-primary rounded-pill ms-1">{{ upcoming_pending|length }}</span>
+            {% endif %}
+          </a>
+          <a href="{{ url_for('patient_history') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="bi bi-journal-medical me-1"></i> Dose History
+          </a>
+          <a href="{{ url_for('patient_calendar') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="bi bi-calendar3 me-1"></i> Calendar
+          </a>
+          <a href="{{ url_for('patient_stock') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="bi bi-box-seam me-1"></i> Stock
+          </a>
+          <a href="#reminder-settings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="bi bi-sliders me-1"></i> Reminder Settings
+          </a>
+        </div>
+      </div>
+
+      <div class="col-md-4 text-md-end">
+        <div class="patient-code-box d-inline-block text-center text-md-end">
+          <div class="text-muted small mb-1">Your Unique Patient Code</div>
+          <div class="fs-4 fw-bold text-primary font-monospace lh-1 mb-1">{{ current_user.patient_code }}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">Share with your caregiver to link accounts</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Low Stock Warning Banner (Only when tracked stock is low or out) -->
+  {% if low_stock_items %}
+    <section class="alert alert-warning border-warning-subtle shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="alert" aria-label="Low Stock Warnings">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-box-seam text-warning-emphasis fs-5"></i>
+        <div class="small">
+          <strong>Stock Attention:</strong>
+          {% for item in low_stock_items %}
+            <span class="me-2">
+              {{ item.medicine.name }}
+              {% if item.stock.status == 'OUT' %}
+                (<span class="text-danger fw-semibold">Out of stock</span>)
+              {% else %}
+                ({{ item.stock.stock_quantity }} left{% if item.stock.days_remaining is not none %}, ~{{ item.stock.days_remaining }}d{% endif %})
+              {% endif %}
+            </span>
+          {% endfor %}
+        </div>
+      </div>
+      <a href="{{ url_for('patient_stock') }}" class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold">
+        Manage Stock &amp; Refill
+      </a>
+    </section>
+  {% endif %}
+
+  <!-- Pending Caregiver Connection Requests (Conditional) -->
+  {% if pending_requests %}
+    <section class="card border-primary-subtle shadow-sm mb-4" style="background-color: #f0f7ff;" aria-label="Pending Caregiver Requests">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <i class="bi bi-person-plus-fill text-primary fs-5"></i>
+          <h5 class="fw-bold text-dark mb-0">Caregiver Connection Request Pending</h5>
+          <span class="badge bg-primary text-white rounded-pill ms-auto">{{ pending_requests|length }} Request(s)</span>
+        </div>
+        <p class="text-muted small mb-3">
+          A caregiver has requested access to link with your account to manage medicine schedules and monitor adherence.
+        </p>
+        <div class="row g-3">
+          {% for req in pending_requests %}
+            <div class="col-md-6">
+              <div class="p-3 bg-white border rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="min-w-0">
+                  <div class="fw-bold text-dark text-break">{{ req.caregiver.full_name }}</div>
+                  <div class="text-muted small text-break">{{ req.caregiver.email }}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;">
+                    Requested: {{ req.created_at.strftime('%d %b %Y, %H:%M') }}
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <form method="POST" action="{{ url_for('approve_connection_request', link_id=req.id) }}">
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">
+                      <i class="bi bi-check-lg me-1"></i> Approve
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ url_for('reject_connection_request', link_id=req.id) }}" onsubmit="return confirm('Reject connection request from {{ req.caregiver.full_name }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2">
+                      <i class="bi bi-x-lg me-1"></i> Reject
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- 2. Today's Medicine Schedule & 3. Upcoming and Pending Reminders -->
+  <div class="row g-4 mb-4">
+    <!-- Left Column: Today's Medicine Schedule -->
+    <div class="col-lg-8">
+      <section class="card card-meditrack h-100" aria-label="Today's Medicine Schedule">
+        <div class="card-header-meditrack d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h3 class="section-heading">
+            <i class="bi bi-capsule text-primary me-2"></i>Today's Medicine Schedule
+          </h3>
+          <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
+            {{ today_reminders|length }} Dose{{ '' if today_reminders|length == 1 else 's' }} Scheduled
+          </span>
+        </div>
+
+        <div class="p-3 p-md-4">
+          {% if today_reminders %}
+            {% for item in today_reminders %}
+              <div class="reminder-action-card {% if item.escalation_level > 0 and item.status == 'PENDING' %}escalated{% endif %}">
+                <div class="row align-items-center g-3">
+                  <!-- Medicine Name, Dosage & Scheduled Time -->
+                  <div class="col-12 col-md-5">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                      <span class="fs-5 fw-bold text-dark">{{ item.medicine_name }}</span>
+                      <span class="badge bg-light text-primary border">{{ item.dosage }}</span>
+                    </div>
+                    <div class="text-muted small">
+                      <i class="bi bi-clock me-1"></i>Scheduled: <strong class="text-dark">{{ item.scheduled_time }}</strong>
+                    </div>
+                    {% if item.snooze_count > 0 and item.status == 'PENDING' %}
+                      <div class="text-warning small mt-1">
+                        <i class="bi bi-arrow-repeat me-1"></i>Snoozed ({{ item.snooze_count }}/{{ item.max_snoozes }}) &bull; Next: {{ item.next_reminder_datetime.strftime('%H:%M') }}
+                      </div>
+                    {% elif item.escalation_level > 0 and item.status == 'PENDING' %}
+                      <div class="text-danger small fw-semibold mt-1">
+                        <i class="bi bi-exclamation-circle me-1"></i>Overdue &mdash; please respond soon
+                      </div>
+                    {% endif %}
+                  </div>
+
+                  <!-- Medicine Status -->
+                  <div class="col-12 col-sm-auto col-md-2 text-md-center">
+                    {% if item.status == 'TAKEN' %}
+                      <span class="badge badge-status badge-taken"><i class="bi bi-check-circle me-1"></i>TAKEN</span>
+                    {% elif item.status == 'SKIPPED' %}
+                      <span class="badge badge-status badge-skipped"><i class="bi bi-dash-circle me-1"></i>SKIPPED</span>
+                    {% elif item.status == 'MISSED' %}
+                      <span class="badge badge-status badge-missed"><i class="bi bi-x-circle me-1"></i>MISSED</span>
+                    {% else %}
+                      <span class="badge badge-status badge-pending"><i class="bi bi-hourglass-split me-1"></i>PENDING</span>
+                    {% endif %}
+                  </div>
+
+                  <!-- Dose Actions ONLY (TAKEN / SNOOZE / SKIP) -->
+                  <div class="col-12 col-sm col-md-5 text-sm-end">
+                    {% if item.status == 'PENDING' %}
+                      <div class="d-flex flex-wrap justify-content-sm-end gap-2">
+                        <form method="POST" action="{{ url_for('patient_reminder_action', event_id=item.id, action='taken') }}" class="d-inline">
+                          <input type="hidden" name="from_dashboard" value="1">
+                          <button type="submit" class="btn btn-taken btn-sm px-3 rounded-pill">
+                            <i class="bi bi-check-lg me-1"></i>TAKEN
+                          </button>
+                        </form>
+
+                        {% if item.can_snooze %}
+                          <form method="POST" action="{{ url_for('patient_reminder_action', event_id=item.id, action='snooze') }}" class="d-inline">
+                            <input type="hidden" name="from_dashboard" value="1">
+                            <button type="submit" class="btn btn-snooze btn-sm px-3 rounded-pill" title="Snooze for 10 minutes">
+                              <i class="bi bi-alarm me-1"></i>SNOOZE
+                            </button>
+                          </form>
+                        {% endif %}
+
+                        <button type="button" class="btn btn-skip btn-sm px-3 rounded-pill" data-bs-toggle="modal" data-bs-target="#skipModal{{ item.id }}">
+                          <i class="bi bi-x-lg me-1"></i>SKIP
+                        </button>
+                      </div>
+
+                      <!-- Skip Confirmation Modal -->
+                      <div class="modal fade" id="skipModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                          <div class="modal-content text-start">
+                            <div class="modal-header">
+                              <h6 class="modal-title fw-bold">Skip Dose: {{ item.medicine_name }}</h6>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ url_for('patient_reminder_action', event_id=item.id, action='skipped') }}">
+                              <input type="hidden" name="from_dashboard" value="1">
+                              <div class="modal-body">
+                                <p class="text-muted small">
+                                  Skipping records your deliberate action and informs your caregiver. Please provide an optional reason:
+                                </p>
+                                <div class="mb-3">
+                                  <label class="form-label small fw-semibold">Reason (Optional)</label>
+                                  <select class="form-select mb-2" name="missed_reason">
+                                    <option value="">-- Select a reason (optional) --</option>
+                                    {% for code, label in missed_reasons %}
+                                      <option value="{{ code }}">{{ label }}</option>
+                                    {% endfor %}
+                                  </select>
+                                  <input type="text" class="form-control" name="notes" placeholder="Optional details (e.g. doctor advised, fasting)">
+                                </div>
+                              </div>
+                              <div class="modal-footer">
+                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-warning fw-semibold">Confirm Skip</button>
+                              </div>
+                            </form>
+                          </div>
+                        </div>
+                      </div>
+                    {% else %}
+                      <div class="small text-muted">
+                        {% if item.response_time %}
+                          Responded at <strong>{{ item.response_time.strftime('%H:%M') }}</strong>
+                          {% if item.response_delay_minutes is not none and item.response_delay_minutes > 0 %}
+                            <span class="text-secondary">({{ item.response_delay_minutes }}m delay)</span>
+                          {% endif %}
+                        {% else %}
+                          Recorded outcome
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          {% else %}
+            {% if prescribed_medicines %}
+              <div class="p-4 text-center">
+                <div class="mb-3">
+                  <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-3 py-2">
+                    <i class="bi bi-info-circle-fill text-warning me-1"></i>Prescribed Medicines Awaiting Schedule
+                  </span>
+                </div>
+                <h6 class="fw-bold text-dark mb-2">
+                  You have {{ prescribed_medicines|length }} prescribed medicine(s) on file:
+                </h6>
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                  {% for med in prescribed_medicines %}
+                    <span class="badge bg-light text-primary border p-2">
+                      <i class="bi bi-capsule me-1"></i>{{ med.name }} ({{ med.dosage }})
+                    </span>
+                  {% endfor %}
+                </div>
+                <p class="text-muted small mb-0">
+                  Daily doses will appear here once your caregiver configures reminder times under <strong>Manage Schedules</strong>.
+                </p>
+              </div>
+            {% else %}
+              <div class="text-center py-5">
+                <i class="bi bi-calendar-check text-muted fs-1 mb-2 d-block"></i>
+                <h6 class="fw-bold text-dark">No Doses Scheduled for Today</h6>
+                <p class="text-muted small mb-0">Your caregiver has not configured any medicine reminders yet.</p>
+              </div>
+            {% endif %}
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Upcoming & Pending Reminders + Approved Caregivers -->
+    <div class="col-lg-4 d-flex flex-column gap-4">
+      <!-- 3. Upcoming and Pending Reminders -->
+      <section class="card card-meditrack p-4" aria-label="Upcoming and Pending Reminders">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 class="section-heading">
+            <i class="bi bi-alarm text-primary me-2"></i>Upcoming Reminders
+          </h3>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+            {{ upcoming_pending|length }} Pending
+          </span>
+        </div>
+
+        {% if upcoming_pending %}
+          <div class="d-flex flex-column gap-2 mb-3">
+            {% for rem in upcoming_pending %}
+              <div class="upcoming-dose-item {% if rem.escalation_level > 0 %}escalated{% endif %}">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="fw-bold text-dark small">{{ rem.medicine_name }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">{{ rem.dosage }}</div>
+                  </div>
+                  <span class="badge bg-white text-primary border font-monospace">{{ rem.scheduled_time }}</span>
+                </div>
+                {% if rem.escalation_level > 0 %}
+                  <div class="text-danger mt-1" style="font-size: 0.75rem;">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Escalation level {{ rem.escalation_level }} active
+                  </div>
+                {% elif rem.snooze_count > 0 %}
+                  <div class="text-warning mt-1" style="font-size: 0.75rem;">
+                    <i class="bi bi-arrow-repeat me-1"></i>Next alert at {{ rem.next_reminder_datetime.strftime('%H:%M') }}
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <a href="{{ url_for('patient_reminders') }}" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+            <i class="bi bi-arrow-right-circle me-1"></i>Respond on Reminders Page
+          </a>
+        {% else %}
+          <div class="p-3 bg-light rounded-3 text-center text-muted small">
+            <i class="bi bi-check2-circle text-success fs-3 d-block mb-1"></i>
+            All scheduled doses for today are complete.
+          </div>
+        {% endif %}
+      </section>
+
+      <!-- Approved Caregivers -->
+      <section class="card card-meditrack p-4" aria-label="Approved Caregivers">
+        <h3 class="section-heading mb-3">
+          <i class="bi bi-people text-primary me-2"></i>Approved Caregivers
+        </h3>
+        {% if approved_links %}
+          <div class="d-flex flex-column gap-3">
+            {% for link in approved_links %}
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 border-bottom">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <i class="bi bi-person-circle text-primary fs-4 flex-shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-dark small text-break">{{ link.caregiver.full_name }}</div>
+                    <div class="text-muted text-break" style="font-size: 0.76rem;">{{ link.caregiver.email }}</div>
+                    <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.68rem;">{{ link.relationship }}</span>
+                  </div>
+                </div>
+                <form method="POST" action="{{ url_for('revoke_caregiver_access', link_id=link.id) }}" onsubmit="return confirm('Revoking access will immediately disconnect {{ link.caregiver.full_name }} from viewing or managing your medication records. Continue?');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Revoke caregiver access">
+                    <i class="bi bi-slash-circle me-1"></i>Revoke
+                  </button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-3 bg-light rounded-3 text-center small text-muted">
+            <i class="bi bi-person-x fs-3 d-block mb-1 text-muted"></i>
+            No caregiver linked yet. Share code <strong class="text-primary">{{ current_user.patient_code }}</strong> to connect.
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- 4. Medication Adherence Statistics -->
+  <section class="mb-4" aria-label="Medication Adherence Statistics">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h3 class="section-heading">
+        <i class="bi bi-bar-chart-line text-primary me-2"></i>Medication Adherence Statistics
+      </h3>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if adherence_trend and adherence_trend.direction != 'INSUFFICIENT_HISTORY' %}
+          <span class="badge rounded-pill {% if adherence_trend.direction == 'IMPROVING' %}bg-success-subtle text-success border border-success-subtle{% elif adherence_trend.direction == 'DECLINING' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-light text-secondary border{% endif %}">
+            {{ adherence_trend.direction|title }} ({{ '%+.1f'|format(adherence_trend.delta_pct) }}% vs prior 7d)
+          </span>
+        {% endif %}
+        <span class="text-muted small">Past 7 Days</span>
+      </div>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-lg-3">
+        <div class="stat-box h-100">
+          <div class="stat-label mb-1">7-Day Adherence</div>
+          {% if seven_day_stats.total_eligible > 0 %}
+            <div class="stat-value text-primary">{{ seven_day_stats.adherence_pct }}%</div>
+            <div class="adherence-bar-container mt-2">
+              <div class="bg-primary" style="height: 100%; width: {{ [seven_day_stats.adherence_pct, 100]|min }}%;"></div>
+            </div>
+            <div class="text-muted small mt-2" style="font-size: 0.76rem;">
+              Based on {{ seven_day_stats.total_eligible }} eligible dose{{ '' if seven_day_stats.total_eligible == 1 else 's' }}
+            </div>
+          {% else %}
+            <div class="stat-value text-muted fs-4">No Past Doses</div>
+            <div class="adherence-bar-container mt-2">
+              <div class="bg-light" style="height: 100%; width: 0%;"></div>
+            </div>
+            <div class="text-muted small mt-2" style="font-size: 0.76rem;">
+              Updates after scheduled doses pass
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="stat-box h-100">
+          <div class="stat-label mb-1">Taken Doses</div>
+          <div class="stat-value text-success">{{ seven_day_stats.taken }}</div>
+          <div class="text-muted small mt-2" style="font-size: 0.76rem;">Confirmed on-time or delayed</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="stat-box h-100">
+          <div class="stat-label mb-1">Skipped Doses</div>
+          <div class="stat-value text-warning">{{ seven_day_stats.skipped }}</div>
+          <div class="text-muted small mt-2" style="font-size: 0.76rem;">Explicit patient skip recorded</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="stat-box h-100">
+          <div class="stat-label mb-1">Missed Doses</div>
+          <div class="stat-value text-danger">{{ seven_day_stats.missed }}</div>
+          <div class="text-muted small mt-2" style="font-size: 0.76rem;">Unanswered after 30 minutes</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Medication Adherence Chart & 6. Recent Dose Activity -->
+  <div class="row g-4 mb-4">
+    <!-- 5. Medication Adherence Chart -->
+    <div class="col-lg-5">
+      <section class="card card-meditrack p-4 h-100 d-flex flex-column" aria-label="Medication Adherence Chart">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 class="section-heading">
+            <i class="bi bi-pie-chart text-primary me-2"></i>Medication Adherence Chart
+          </h3>
+          <span class="badge bg-light text-secondary border rounded-pill">Overall</span>
+        </div>
+
+        <div class="chart-wrapper my-auto">
+          <canvas id="patientAdherenceChart"></canvas>
+        </div>
+
+        <div class="mt-3 pt-3 border-top small text-muted">
+          <div class="d-flex justify-content-between mb-1">
+            <span>Overall Adherence Rate</span>
+            <strong class="text-dark">
+              {% if overall_stats.total_eligible > 0 %}
+                {{ overall_stats.adherence_pct }}%
+              {% else %}
+                No past doses yet
+              {% endif %}
+            </strong>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>Total Eligible Doses</span>
+            <strong class="text-dark">{{ overall_stats.total_eligible }}</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 6. Recent Dose Activity -->
+    <div class="col-lg-7">
+      <section class="card card-meditrack h-100 d-flex flex-column" aria-label="Recent Dose Activity">
+        <div class="card-header-meditrack d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h3 class="section-heading">
+            <i class="bi bi-clock-history text-primary me-2"></i>Recent Dose Activity
+          </h3>
+          <a href="{{ url_for('patient_history') }}" class="btn btn-sm btn-outline-primary rounded-pill">
+            View Full History
+          </a>
+        </div>
+
+        {% if recent_activity %}
+          <div class="table-responsive flex-grow-1">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">Date & Time</th>
+                  <th>Medicine</th>
+                  <th>Status</th>
+                  <th class="pe-3 text-end">Delay</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for act in recent_activity %}
+                  <tr>
+                    <td class="ps-3 small">
+                      <div class="fw-semibold text-dark">{{ act.scheduled_date.strftime('%d %b %Y') }}</div>
+                      <span class="text-muted">{{ act.scheduled_time }}</span>
+                    </td>
+                    <td>
+                      <div class="fw-semibold text-dark small">{{ act.medicine_name }}</div>
+                      <span class="text-muted" style="font-size: 0.76rem;">{{ act.dosage }}</span>
+                    </td>
+                    <td>
+                      {% if act.status == 'TAKEN' %}
+                        <span class="badge badge-status badge-taken">TAKEN</span>
+                      {% elif act.status == 'SKIPPED' %}
+                        <span class="badge badge-status badge-skipped">SKIPPED</span>
+                      {% elif act.status == 'MISSED' %}
+                        <span class="badge badge-status badge-missed">MISSED</span>
+                      {% else %}
+                        <span class="badge badge-status badge-pending">{{ act.status }}</span>
+                      {% endif %}
+                    </td>
+                    <td class="pe-3 text-end small text-muted">
+                      {% if act.response_delay_minutes is not none %}
+                        {% if act.response_delay_minutes == 0 %}
+                          <span class="text-success">On time</span>
+                        {% else %}
+                          {{ act.response_delay_minutes }}m
+                        {% endif %}
+                      {% else %}
+                        &mdash;
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-5 text-center text-muted my-auto">
+            <i class="bi bi-journal-check fs-1 d-block mb-2 text-muted"></i>
+            <h6 class="fw-bold text-dark">No Recent Dose Activity</h6>
+            <p class="small mb-0">Completed, skipped, and missed doses will appear here automatically.</p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- AI Adherence Risk Overview (Read-only from saved predictions) -->
+  <section class="card card-meditrack p-3 px-md-4 mb-4" aria-label="AI Adherence Risk Information">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <i class="bi bi-cpu text-primary fs-5"></i>
+        <span class="fw-bold text-dark">AI Reminder-Response Risk:</span>
+        {% if risk_trend and risk_trend.current %}
+          {% set curr = risk_trend.current %}
+          <span class="badge rounded-pill px-3 py-1 {% if curr.risk_level == 'HIGH' %}badge-risk-high{% elif curr.risk_level == 'MEDIUM' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+            {{ curr.risk_level }} ({{ curr.probability_percentage }}%)
+          </span>
+          {% if risk_trend.direction in ('INCREASING', 'DECREASING', 'STABLE') %}
+            <span class="badge bg-light text-secondary border rounded-pill">
+              Trend: {{ risk_trend.direction|title }} ({{ '%+.1f'|format(risk_trend.delta_pct) }}%)
+            </span>
+          {% endif %}
+        {% else %}
+          <span class="badge bg-light text-muted border rounded-pill">Insufficient Data</span>
+        {% endif %}
+      </div>
+      <span class="text-muted small">
+        Estimates reminder-response likelihood only &mdash; not a medical diagnosis.
+      </span>
+    </div>
+  </section>
+
+  <!-- 7. Reminder Settings (Centralized — Single Instance Only) -->
+  <section id="reminder-settings" class="card card-meditrack reminder-settings-card p-4" aria-label="Reminder Preferences"
+           data-sound-enabled="{{ 'true' if current_user.reminder_sound_enabled else 'false' }}"
+           data-voice-enabled="{{ 'true' if current_user.reminder_voice_enabled else 'false' }}">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h3 class="section-heading">
+          <i class="bi bi-sliders text-primary me-2"></i>Reminder Preferences
+        </h3>
+        <p class="text-muted small mb-0 mt-1">
+          Configure sound and voice alerts once here for all scheduled medicines. Settings are saved in your browser.
+        </p>
+      </div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+        Centralized Settings
+      </span>
+    </div>
+
+    <div class="row g-3">
+      <!-- Sound Notifications Preference -->
+      <div class="col-md-6">
+        <div class="reminder-pref-item d-flex flex-column justify-content-between gap-3">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-volume-up text-primary fs-5"></i>
+                <label class="fw-semibold text-dark mb-0" for="sound-toggle">Sound Notifications</label>
+                <span id="sound-status-badge" class="badge rounded-pill bg-light text-secondary border px-2 py-1">OFF</span>
+              </div>
+              <p class="text-muted small mb-0">
+                Play an audible alert chime when a scheduled medicine reminder becomes due.
+              </p>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="sound-toggle" aria-label="Toggle sound notifications">
+            </div>
+          </div>
+          <div>
+            <button type="button" id="test-sound-btn" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              <i class="bi bi-bell me-1"></i>Test Sound
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Voice Reminders Preference -->
+      <div class="col-md-6">
+        <div class="reminder-pref-item d-flex flex-column justify-content-between gap-3">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <i class="bi bi-megaphone text-primary fs-5"></i>
+                <label class="fw-semibold text-dark mb-0" for="voice-toggle">Voice Reminders</label>
+                <span id="voice-status-badge" class="badge rounded-pill bg-light text-secondary border px-2 py-1">OFF</span>
+              </div>
+              <p class="text-muted small mb-0">
+                Speak the due medicine name and dosage aloud using your browser's speech synthesizer.
+              </p>
+            </div>
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="voice-toggle" aria-label="Toggle voice reminders">
+            </div>
+          </div>
+          <div>
+            <button type="button" id="test-voice-btn" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              <i class="bi bi-mic me-1"></i>Test Voice Reminder
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="reminder-settings-status" class="alert d-none" role="status" aria-live="polite"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/reminder_poll.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  renderAdherenceDoughnut(
+    'patientAdherenceChart',
+    {{ overall_stats.taken }},
+    {{ overall_stats.skipped }},
+    {{ overall_stats.missed }}
+  );
+});
+</script>
+{% endblock %}

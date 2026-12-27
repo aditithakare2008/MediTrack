@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Medicine Stock & Refills — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold text-dark mb-1">
+        <i class="bi bi-box-seam text-primary me-2"></i>Medicine Stock & Refill Monitoring
+      </h2>
+      <p class="text-muted mb-0">
+        Track available tablet/unit counts separately from dose adherence. Does not change prescriptions or dosage.
+      </p>
+    </div>
+    <a href="{{ url_for('patient_dashboard') }}" class="btn btn-outline-secondary rounded-pill">
+      <i class="bi bi-arrow-left me-1"></i> Dashboard
+    </a>
+  </div>
+
+  {% if stock_items %}
+    <div class="row g-3 mb-4">
+      {% for row in stock_items %}
+        {% set med = row.medicine %}
+        {% set st = row.stock %}
+        <div class="col-lg-6">
+          <div class="card card-meditrack p-4 h-100 {% if st.status == 'OUT' %}border-danger{% elif st.status == 'LOW' %}border-warning{% endif %}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <div>
+                <h5 class="fw-bold text-dark mb-0">{{ med.name }}</h5>
+                <div class="text-muted small">{{ med.dosage }}{% if med.purpose %} &bull; {{ med.purpose }}{% endif %}</div>
+              </div>
+              {% if st.status == 'OUT' %}
+                <span class="badge bg-danger rounded-pill px-3 py-1">OUT OF STOCK</span>
+              {% elif st.status == 'LOW' %}
+                <span class="badge bg-warning text-dark rounded-pill px-3 py-1">LOW STOCK</span>
+              {% elif st.status == 'OK' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">IN STOCK</span>
+              {% else %}
+                <span class="badge bg-light text-secondary border rounded-pill px-3 py-1">NOT TRACKED</span>
+              {% endif %}
+            </div>
+
+            <div class="row text-center g-2 bg-light rounded-3 border p-2 mb-3">
+              <div class="col-4 border-end">
+                <div class="text-muted" style="font-size: 0.72rem;">Available</div>
+                <div class="fw-bold fs-5 text-dark">
+                  {{ st.stock_quantity if st.stock_quantity is not none else '—' }}
+                </div>
+              </div>
+              <div class="col-4 border-end">
+                <div class="text-muted" style="font-size: 0.72rem;">Est. Daily Use</div>
+                <div class="fw-bold fs-5 text-primary">{{ st.daily_consumption }}</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted" style="font-size: 0.72rem;">Est. Days Left</div>
+                <div class="fw-bold fs-5 {% if st.is_low %}text-danger{% else %}text-success{% endif %}">
+                  {{ st.days_remaining if st.days_remaining is not none else '—' }}
+                </div>
+              </div>
+            </div>
+
+            <form method="POST" action="{{ url_for('patient_update_stock', medicine_id=med.id) }}" class="row g-2 align-items-end">
+              <div class="col-sm-4">
+                <label class="form-label small fw-semibold mb-1">Action</label>
+                <select name="action" class="form-select form-select-sm">
+                  <option value="refill">Add Refill (+)</option>
+                  <option value="set">Set Exact Count</option>
+                </select>
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label small fw-semibold mb-1">Units</label>
+                <input type="number" name="quantity" class="form-control form-control-sm" min="0" value="30" required>
+              </div>
+              <div class="col-sm-2">
+                <label class="form-label small fw-semibold mb-1" title="Low stock warning threshold in days">Warn (d)</label>
+                <input type="number" name="low_stock_threshold" class="form-control form-control-sm" min="1" value="{{ st.threshold_days }}">
+              </div>
+              <div class="col-sm-3">
+                <button type="submit" class="btn btn-primary-meditrack btn-sm w-100 rounded-pill">
+                  Save
+                </button>
+              </div>
+              <div class="col-12">
+                <input type="text" name="note" class="form-control form-control-sm" placeholder="Optional note (e.g. pharmacy refill)">
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card card-meditrack p-5 text-center mb-4">
+      <i class="bi bi-capsule fs-1 text-muted mb-2"></i>
+      <h5 class="fw-bold">No Active Medicines</h5>
+      <p class="text-muted small mb-0">Stock tracking becomes available once your caregiver adds prescribed medicines.</p>
+    </div>
+  {% endif %}
+
+  <!-- Stock History -->
+  <div class="card card-meditrack">
+    <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-clock-history text-primary me-2"></i>Stock History</h5>
+      <span class="text-muted small">Last 30 entries</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Timestamp</th>
+            <th>Medicine</th>
+            <th>Change Type</th>
+            <th>Delta</th>
+            <th>Balance After</th>
+            <th class="pe-4">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if stock_logs %}
+            {% for log in stock_logs %}
+              <tr>
+                <td class="ps-4 small text-muted">{{ log.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+                <td class="fw-semibold">{{ log.medicine.name }}</td>
+                <td><span class="badge bg-light text-dark border">{{ log.change_type }}</span></td>
+                <td class="fw-bold {% if log.quantity_change > 0 %}text-success{% elif log.quantity_change < 0 %}text-danger{% else %}text-muted{% endif %}">
+                  {{ '%+d'|format(log.quantity_change) }}
+                </td>
+                <td class="fw-semibold">{{ log.balance_after }}</td>
+                <td class="pe-4 small text-muted">{{ log.note or '—' }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="6" class="text-center py-4 text-muted small">No stock updates recorded yet.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Testing
+.pytest_cache/
+
+# Local databases and private environment files
+instance/
+.env
+
+# Logs and temporary files
+*.log
+meditrack_error.txt
+.DS_Store
+
+# Old backup and cleanup scripts
+app_backup*.py
+app_before_*.py
+app_damaged*.py
+clean*.py
+scrub*.py
+
+# Machine learning artifacts
+ml_artifacts/*.joblib
+!ml_artifacts/model.joblib
+
+# Keep the ML metrics and model
+!ml_artifacts/metrics.json
+templates/patient_dashboard_backup.html
+templates/patient_dashboard_before_fix.html
+tests/routes_backup_session_fix.py

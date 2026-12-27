@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}{{ patient.full_name }} — Patient Details — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Top Patient Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge bg-light text-primary border font-monospace fs-6">{{ patient.patient_code }}</span>
+        <span class="text-muted small">Registered: {{ patient.created_at.strftime('%d %b %Y') }}</span>
+      </div>
+      <h2 class="fw-bold text-dark mb-0">{{ patient.full_name }}</h2>
+      <div class="text-muted small">
+        {% if patient.age %}Age: {{ patient.age }} yrs • {% endif %}
+        Phone: {{ patient.phone or 'Not provided' }} • 
+        Email: {{ patient.email }}
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('caregiver_patient_summary', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-clipboard2-data me-1"></i> Summary
+      </a>
+      <a href="{{ url_for('caregiver_patient_calendar', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-calendar3 me-1"></i> Calendar
+      </a>
+      <a href="{{ url_for('manage_medicines', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-capsule me-1"></i> Medicines ({{ medicines|length }})
+      </a>
+      <a href="{{ url_for('manage_schedules', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-calendar3 me-1"></i> Schedules ({{ schedules|length }})
+      </a>
+      <a href="{{ url_for('caregiver_dashboard') }}" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-arrow-left me-1"></i> Back
+      </a>
+    </div>
+  </div>
+
+  <!-- AI Missed-Response Risk Card -->
+  <div class="card card-meditrack p-4 mb-4" style="background: linear-gradient(90deg, #ffffff 0%, #f8fafc 100%);">
+    <div class="row align-items-center">
+      <div class="col-lg-8">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-primary text-white rounded-pill px-3 py-1">
+            <i class="bi bi-cpu me-1"></i> Machine Learning Risk Assessment
+          </span>
+          <span class="text-muted small">Model: Scikit-learn Logistic Regression</span>
+        </div>
+        
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+          {% if latest_prediction %}
+            {% if latest_prediction.risk_level == 'LOW' %}
+              <span class="badge badge-risk-low px-3 py-2 fs-6 rounded-pill">
+                <i class="bi bi-shield-check me-1"></i>LOW RISK ({{ latest_prediction.probability_percentage }}%)
+              </span>
+            {% elif latest_prediction.risk_level == 'MEDIUM' %}
+              <span class="badge badge-risk-medium px-3 py-2 fs-6 rounded-pill">
+                <i class="bi bi-exclamation-circle me-1"></i>MEDIUM RISK ({{ latest_prediction.probability_percentage }}%)
+              </span>
+            {% elif latest_prediction.risk_level == 'HIGH' %}
+              <span class="badge badge-risk-high px-3 py-2 fs-6 rounded-pill">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>HIGH RISK ({{ latest_prediction.probability_percentage }}%)
+              </span>
+            {% else %}
+              <span class="badge bg-light text-secondary border px-3 py-2 fs-6 rounded-pill">
+                Insufficient Data for Prediction
+              </span>
+            {% endif %}
+          {% else %}
+            <span class="badge bg-light text-secondary border px-3 py-2 fs-6 rounded-pill">
+              No Assessment Recorded
+            </span>
+          {% endif %}
+          <span class="text-muted small">
+            {% if latest_prediction %}Assessed: {{ latest_prediction.created_at.strftime('%d %b, %H:%M') }}{% endif %}
+          </span>
+        </div>
+
+        <p class="text-secondary mb-0">
+          {% if latest_prediction and latest_prediction.explanation %}
+            <strong>Explainable Factors:</strong> {{ latest_prediction.explanation }}
+          {% else %}
+            Run a prediction to assess behavioral risk for upcoming doses.
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+        <form method="POST" action="{{ url_for('caregiver_assess_risk', patient_id=patient.id) }}">
+          <button type="submit" class="btn btn-primary-meditrack rounded-pill px-3 py-2 shadow-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i> Recalculate Risk Now
+          </button>
+        </form>
+        <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+          Analyzes last 7 days dose logs
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Adherence Stats Breakdown -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">7-Day Adherence</div>
+        {% if adherence_7d.total_eligible > 0 %}
+          <div class="stat-value {% if adherence_7d.adherence_pct >= 80 %}text-success{% elif adherence_7d.adherence_pct >= 60 %}text-warning{% else %}text-danger{% endif %}">
+            {{ adherence_7d.adherence_pct }}%
+          </div>
+          {% if adherence_7d.total_eligible > 0 %}
+            <div class="text-muted small mt-1">{{ adherence_7d.taken }} of {{ adherence_7d.total_eligible }} doses taken</div>
+          {% endif %}
+          {% if adherence_trend and adherence_trend.direction != 'INSUFFICIENT_HISTORY' %}
+            <div class="small mt-1 fw-semibold {% if adherence_trend.direction == 'IMPROVING' %}text-success{% elif adherence_trend.direction == 'DECLINING' %}text-danger{% else %}text-muted{% endif %}">
+              {{ adherence_trend.direction|title }} ({{ '%+.1f'|format(adherence_trend.delta_pct) }}% vs prior 7d)
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="stat-value text-muted fs-4">—</div>
+          <div class="text-muted small mt-1">No past doses recorded yet</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Overall Adherence</div>
+        {% if adherence_overall.total_eligible > 0 %}
+          <div class="stat-value text-primary">{{ adherence_overall.adherence_pct }}%</div>
+          <div class="text-muted small mt-1">{{ adherence_overall.taken }} of {{ adherence_overall.total_eligible }} lifetime</div>
+        {% else %}
+          <div class="stat-value text-muted fs-4">—</div>
+          <div class="text-muted small mt-1">No past doses recorded yet</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Missed Doses (7d)</div>
+        <div class="stat-value {% if adherence_7d.missed > 0 %}text-danger{% else %}text-success{% endif %}">{{ adherence_7d.missed }}</div>
+        <div class="text-muted small mt-1">Unanswered reminders</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Active Regimen</div>
+        <div class="stat-value text-dark">{{ medicines|length }}</div>
+        <div class="text-muted small mt-1">{{ schedules|length }} active schedule slots</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today's Doses Section -->
+  <div class="card card-meditrack mb-4">
+    <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-dark">
+        <i class="bi bi-clock-history text-primary me-2"></i>Today's Scheduled Doses ({{ today_events|length }})
+      </h5>
+      <span class="badge bg-light text-dark border">{{ today.strftime('%d %B %Y') if today else 'Today' }}</span>
+    </div>
+    <div class="p-3">
+      {% if today_events %}
+        <div class="row g-3">
+          {% for ev in today_events %}
+            <div class="col-md-6 col-lg-4">
+              <div class="p-3 border rounded-3 bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-bold font-monospace text-primary fs-5">{{ ev.scheduled_time }}</span>
+                  {% if ev.status == 'TAKEN' %}
+                    <span class="badge badge-status badge-taken">TAKEN</span>
+                  {% elif ev.status == 'SKIPPED' %}
+                    <span class="badge badge-status badge-skipped">SKIPPED</span>
+                  {% elif ev.status == 'MISSED' %}
+                    <span class="badge badge-status badge-missed">MISSED</span>
+                  {% else %}
+                    <span class="badge badge-status badge-pending">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-bold text-dark">{{ ev.medicine_name }}</div>
+                <div class="text-muted small">{{ ev.dosage }}</div>
+                {% if ev.response_time %}
+                  <div class="text-secondary small mt-1">
+                    <i class="bi bi-check2"></i> Responded at {{ ev.response_time.strftime('%H:%M') }}
+                  </div>
+                {% elif ev.status == 'PENDING' and ev.snooze_count > 0 %}
+                  <div class="text-warning small mt-1">
+                    <i class="bi bi-alarm"></i> Snoozed ({{ ev.snooze_count }}/{{ ev.max_snoozes }})
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-3 text-muted">
+          <i class="bi bi-calendar-x fs-3 d-block mb-1 text-muted"></i>
+          No doses scheduled for today.
+          {% if medicines and not schedules %}
+            <div class="mt-2 text-danger small fw-semibold">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i> Medicines exist but have no active reminder schedules!
+              <a href="{{ url_for('manage_schedules', patient_id=patient.id) }}" class="btn btn-sm btn-outline-primary ms-2 rounded-pill">
+                Set Schedules Now
+              </a>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Recent Dose Events -->
+    <div class="col-lg-8">
+      <div class="card card-meditrack">
+        <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold text-dark">Recent Dose Activity (Last 10 Events)</h5>
+          <span class="badge bg-light text-secondary border">Audited Log</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Date & Time</th>
+                <th>Medicine</th>
+                <th>Outcome</th>
+                <th>Delay</th>
+                <th class="pe-4">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if recent_events %}
+                {% for event in recent_events %}
+                  <tr>
+                    <td class="ps-4">
+                      <div class="fw-semibold text-dark">{{ event.scheduled_date.strftime('%d %b') }}</div>
+                      <span class="text-muted small">{{ event.scheduled_time }}</span>
+                    </td>
+                    <td>
+                      <div class="fw-bold text-dark">{{ event.medicine_name }}</div>
+                      <span class="badge bg-light text-secondary border">{{ event.dosage }}</span>
+                    </td>
+                    <td>
+                      {% if event.status == 'TAKEN' %}
+                        <span class="badge badge-status badge-taken">TAKEN</span>
+                      {% elif event.status == 'SKIPPED' %}
+                        <span class="badge badge-status badge-skipped">SKIPPED</span>
+                      {% elif event.status == 'MISSED' %}
+                        <span class="badge badge-status badge-missed">MISSED</span>
+                      {% else %}
+                        <span class="badge badge-status badge-pending">PENDING</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if event.response_delay_minutes is not none %}
+                        {{ event.response_delay_minutes }}m
+                      {% else %}
+                        —
+                      {% endif %}
+                    </td>
+                    <td class="pe-4">
+                      {% if event.missed_reason %}
+                        <div class="badge bg-warning-subtle text-dark border mb-1">{{ missed_reason_labels.get(event.missed_reason, event.missed_reason) }}</div>
+                      {% endif %}
+                      {% if event.notes %}<div class="text-muted small">{{ event.notes }}</div>{% endif %}
+                      {% if event.caregiver_observation %}
+                        <div class="text-primary small mt-1"><strong>Caregiver:</strong> {{ event.caregiver_observation }}</div>
+                      {% endif %}
+                      <form method="POST" action="{{ url_for('caregiver_add_observation', event_id=event.id) }}" class="d-flex gap-1 mt-1">
+                        <input type="text" name="observation" class="form-control form-control-sm" style="min-width: 140px;" placeholder="Caregiver note..." value="{{ event.caregiver_observation or '' }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">No dose events recorded yet.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+      <!-- Right Column: Alert History for This Patient -->
+    <div class="col-lg-4">
+      <div class="card card-meditrack p-4 mb-4">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-graph-up text-primary me-2"></i>AI Risk History</h5>
+        {% if risk_trend and risk_trend.history %}
+          {% if risk_trend.direction in ('INCREASING', 'DECREASING', 'STABLE') %}
+            <div class="small mb-2">
+              Trend: <strong class="{% if risk_trend.direction == 'INCREASING' %}text-danger{% elif risk_trend.direction == 'DECREASING' %}text-success{% else %}text-secondary{% endif %}">
+                {{ risk_trend.direction|title }} ({{ '%+.1f'|format(risk_trend.delta_pct) }}%)
+              </strong>
+            </div>
+          {% endif %}
+          <ul class="list-group list-group-flush small">
+            {% for hp in risk_trend.history[:6] %}
+              <li class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                <span class="text-muted">{{ hp.created_at.strftime('%d %b, %H:%M') }}</span>
+                <span class="badge {% if hp.risk_level == 'HIGH' %}badge-risk-high{% elif hp.risk_level == 'MEDIUM' %}badge-risk-medium{% else %}badge-risk-low{% endif %}">
+                  {{ hp.risk_level }} ({{ hp.probability_percentage }}%)
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted small">No prediction history recorded yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card card-meditrack p-4 mb-4">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-box-seam text-primary me-2"></i>Medicine Stock</h5>
+        {% if stock_items %}
+          {% for row in stock_items %}
+            <div class="border-bottom pb-2 mb-2">
+              <div class="d-flex justify-content-between align-items-center small">
+                <strong>{{ row.medicine.name }}</strong>
+                {% if row.stock.status == 'OUT' %}
+                  <span class="badge bg-danger">OUT</span>
+                {% elif row.stock.status == 'LOW' %}
+                  <span class="badge bg-warning text-dark">LOW ({{ row.stock.stock_quantity }})</span>
+                {% elif row.stock.status == 'OK' %}
+                  <span class="badge bg-success-subtle text-success border">{{ row.stock.stock_quantity }} left</span>
+                {% else %}
+                  <span class="badge bg-light text-muted border">Untracked</span>
+                {% endif %}
+              </div>
+              <form method="POST" action="{{ url_for('caregiver_update_stock', medicine_id=row.medicine.id) }}" class="d-flex gap-1 mt-1">
+                <input type="hidden" name="action" value="refill">
+                <input type="number" name="quantity" class="form-control form-control-sm" min="1" placeholder="Refill qty" style="max-width: 110px;" required>
+                <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">+ Refill</button>
+              </form>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted small">No active medicines configured.</div>
+        {% endif %}
+      </div>
+
+      <div class="card card-meditrack p-4">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-bell text-danger me-2"></i>Patient Alert History</h5>
+        {% if alerts %}
+          <div class="list-group list-group-flush">
+            {% for a in alerts %}
+              <div class="list-group-item px-0 py-2 border-0 border-bottom">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                  {% if a.alert_type == 'PROACTIVE_RISK' %}
+                    <span class="badge bg-warning text-dark">Proactive Risk</span>
+                  {% else %}
+                    <span class="badge bg-danger">Missed Dose</span>
+                  {% endif %}
+                  <span class="text-muted small" style="font-size: 0.75rem;">{{ a.created_at.strftime('%d %b, %H:%M') }}</span>
+                </div>
+                <div class="fw-semibold text-dark small">{{ a.title }}</div>
+                <div class="text-muted small" style="font-size: 0.8rem;">{{ a.message }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-3 bg-light rounded-3 text-center text-muted small">
+            No alerts generated for this patient.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

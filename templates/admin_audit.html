@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}System Audit & Reminder Job Logs — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold text-dark mb-1">
+        <i class="bi bi-shield-check text-primary me-2"></i>Audit Logs &amp; Reminder Job Monitoring
+      </h2>
+      <p class="text-muted mb-0">Security audit trail and verifiable reminder job/delivery outcomes.</p>
+    </div>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary rounded-pill">
+      <i class="bi bi-arrow-left me-1"></i> Admin Dashboard
+    </a>
+  </div>
+
+  <!-- Reminder Job Logs -->
+  <div class="card card-meditrack mb-4">
+    <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-alarm text-primary me-2"></i>Reminder Job &amp; Delivery Log</h5>
+      <span class="text-muted small">Last 100 entries</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Timestamp</th>
+            <th>Job Type</th>
+            <th>Event #</th>
+            <th>Status</th>
+            <th class="pe-4">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if job_logs %}
+            {% for j in job_logs %}
+              <tr>
+                <td class="ps-4 small text-muted">{{ j.created_at.strftime('%d %b, %H:%M:%S') }}</td>
+                <td class="small fw-semibold">{{ j.job_type }}</td>
+                <td class="small">{{ j.reminder_event_id or '—' }}</td>
+                <td>
+                  {% if j.status == 'SUCCESS' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">SUCCESS</span>
+                  {% elif j.status == 'FAILED' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">FAILED</span>
+                  {% else %}
+                    <span class="badge bg-light text-secondary border">{{ j.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="pe-4 small text-muted">{{ j.details or '—' }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="5" class="text-center py-4 text-muted small">No reminder job logs yet.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Security Audit Logs -->
+  <div class="card card-meditrack">
+    <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-journal-text text-primary me-2"></i>Security &amp; Action Audit Log</h5>
+      <span class="text-muted small">Last 100 entries</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Timestamp</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th class="pe-4">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if audit_logs %}
+            {% for a in audit_logs %}
+              <tr>
+                <td class="ps-4 small text-muted">{{ a.created_at.strftime('%d %b, %H:%M:%S') }}</td>
+                <td class="small">{% if a.user %}{{ a.user.full_name }} ({{ a.user.role }}){% else %}System{% endif %}</td>
+                <td class="small fw-semibold font-monospace">{{ a.action }}</td>
+                <td class="small text-muted">{{ a.target_type or '—' }}{% if a.target_id %} #{{ a.target_id }}{% endif %}</td>
+                <td class="pe-4 small text-muted">{{ a.details or '—' }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="5" class="text-center py-4 text-muted small">No audit entries recorded yet.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

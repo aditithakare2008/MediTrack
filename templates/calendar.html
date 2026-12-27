@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Adherence Calendar — {{ patient.full_name }} — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold text-dark mb-1">
+        <i class="bi bi-calendar3 text-primary me-2"></i>Medication Adherence Calendar
+      </h2>
+      <p class="text-muted mb-0">
+        {% if is_caregiver_view %}Patient: <strong>{{ patient.full_name }}</strong> ({{ patient.patient_code }}) &bull; {% endif %}
+        Daily dose records from actual MediTrack logs
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if is_caregiver_view %}
+        <a href="{{ url_for('caregiver_patient_details', patient_id=patient.id) }}" class="btn btn-outline-secondary rounded-pill">
+          <i class="bi bi-arrow-left me-1"></i> Patient Details
+        </a>
+      {% else %}
+        <a href="{{ url_for('patient_dashboard') }}" class="btn btn-outline-secondary rounded-pill">
+          <i class="bi bi-arrow-left me-1"></i> Dashboard
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Monthly Summary KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Monthly Adherence</div>
+        <div class="stat-value text-primary">{% if cal.eligible > 0 %}{{ cal.adherence_pct }}%{% else %}&mdash;{% endif %}</div>
+        <div class="text-muted small">{{ cal.month_name }} {{ cal.year }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Taken</div>
+        <div class="stat-value text-success">{{ cal.totals.taken }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Skipped</div>
+        <div class="stat-value text-warning">{{ cal.totals.skipped }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Missed</div>
+        <div class="stat-value text-danger">{{ cal.totals.missed }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Calendar Grid -->
+    <div class="col-lg-8">
+      <div class="card card-meditrack p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          {% if is_caregiver_view %}
+            <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ url_for('caregiver_patient_calendar', patient_id=patient.id, year=cal.prev_year, month=cal.prev_month) }}">
+              <i class="bi bi-chevron-left"></i> Prev
+            </a>
+            <h4 class="fw-bold mb-0">{{ cal.month_name }} {{ cal.year }}</h4>
+            <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ url_for('caregiver_patient_calendar', patient_id=patient.id, year=cal.next_year, month=cal.next_month) }}">
+              Next <i class="bi bi-chevron-right"></i>
+            </a>
+          {% else %}
+            <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ url_for('patient_calendar', year=cal.prev_year, month=cal.prev_month) }}">
+              <i class="bi bi-chevron-left"></i> Prev
+            </a>
+            <h4 class="fw-bold mb-0">{{ cal.month_name }} {{ cal.year }}</h4>
+            <a class="btn btn-sm btn-outline-primary rounded-pill" href="{{ url_for('patient_calendar', year=cal.next_year, month=cal.next_month) }}">
+              Next <i class="bi bi-chevron-right"></i>
+            </a>
+          {% endif %}
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-borderless calendar-grid mb-0">
+            <thead>
+              <tr>
+                <th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for week in cal.weeks %}
+                <tr>
+                  {% for cell in week %}
+                    <td class="p-1">
+                      {% set link_url = url_for('caregiver_patient_calendar', patient_id=patient.id, year=cal.year, month=cal.month, day=cell.iso) if is_caregiver_view else url_for('patient_calendar', year=cal.year, month=cal.month, day=cell.iso) %}
+                      <a href="{{ link_url }}"
+                         class="calendar-day {% if not cell.in_month %}outside{% endif %} {% if cell.is_today %}today{% endif %} {% if cell.iso == selected_day %}selected{% endif %} {% if cell.state != 'empty' %}state-{{ cell.state }}{% endif %}">
+                        <div class="fw-bold small mb-1">{{ cell.date.day }}</div>
+                        {% if cell.total > 0 %}
+                          <div class="d-flex flex-wrap gap-1">
+                            {% if cell.taken > 0 %}<span class="badge bg-success" title="Taken">{{ cell.taken }}</span>{% endif %}
+                            {% if cell.skipped > 0 %}<span class="badge bg-warning text-dark" title="Skipped">{{ cell.skipped }}</span>{% endif %}
+                            {% if cell.missed > 0 %}<span class="badge bg-danger" title="Missed">{{ cell.missed }}</span>{% endif %}
+                            {% if cell.pending > 0 %}<span class="badge bg-primary" title="Pending">{{ cell.pending }}</span>{% endif %}
+                          </div>
+                        {% endif %}
+                      </a>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="d-flex flex-wrap gap-3 mt-3 pt-2 border-top small text-muted">
+          <span><span class="badge bg-success me-1">&nbsp;</span>Taken</span>
+          <span><span class="badge bg-warning text-dark me-1">&nbsp;</span>Skipped</span>
+          <span><span class="badge bg-danger me-1">&nbsp;</span>Missed</span>
+          <span><span class="badge bg-primary me-1">&nbsp;</span>Pending</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Date Detail Panel -->
+    <div class="col-lg-4">
+      <div class="card card-meditrack p-4 h-100">
+        <h5 class="fw-bold text-dark mb-1">
+          <i class="bi bi-calendar-event text-primary me-2"></i>{{ selected_day }}
+        </h5>
+        <p class="text-muted small mb-3">Selected day dose breakdown</p>
+
+        {% if selected_info and selected_info.events %}
+          <div class="d-flex flex-column gap-2">
+            {% for ev in selected_info.events %}
+              <div class="p-3 rounded-3 border bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="font-monospace fw-bold text-primary">{{ ev.scheduled_time }}</span>
+                  {% if ev.status == 'TAKEN' %}
+                    <span class="badge badge-status badge-taken">TAKEN</span>
+                  {% elif ev.status == 'SKIPPED' %}
+                    <span class="badge badge-status badge-skipped">SKIPPED</span>
+                  {% elif ev.status == 'MISSED' %}
+                    <span class="badge badge-status badge-missed">MISSED</span>
+                  {% else %}
+                    <span class="badge badge-status badge-pending">PENDING</span>
+                  {% endif %}
+                </div>
+                <div class="fw-bold text-dark">{{ ev.medicine_name }}</div>
+                <div class="text-muted small">{{ ev.dosage }}</div>
+                {% if ev.missed_reason %}
+                  <div class="small mt-1 text-secondary">
+                    Reason: <strong>{{ missed_reason_labels.get(ev.missed_reason, ev.missed_reason) }}</strong>
+                  </div>
+                {% endif %}
+                {% if ev.notes %}
+                  <div class="small text-muted mt-1">{{ ev.notes }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="p-4 bg-light rounded-3 text-center text-muted small">
+            <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+            No scheduled dose events recorded for this date.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

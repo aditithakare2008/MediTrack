@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}MediTrack — AI-Assisted Medicine Adherence & Health Monitoring System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="py-5" style="background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%); border-bottom: 1px solid #e2e8f0;">
+  <div class="container py-4">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <div class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill mb-3 fw-semibold">
+          <i class="bi bi-cpu me-1"></i> Powered by Explainable Machine Learning
+        </div>
+        <h1 class="display-5 fw-bold text-dark mb-3">
+          Smart Medication Adherence with <span class="text-primary">Proactive Caregiver Alerts</span>
+        </h1>
+        <p class="lead text-muted mb-4">
+          <em>"MediTrack doesn't just remind patients to take their medicines. It helps caregivers identify when a patient may need attention."</em>
+        </p>
+        <p class="text-secondary mb-4">
+          Combining an accessible reminder workflow for patients with a calibrated Logistic Regression pipeline that flags missed-response risks before doses are forgotten.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary-meditrack btn-lg rounded-pill px-4">
+            <i class="bi bi-person-plus me-1"></i> Get Started Free
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Account
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card card-meditrack p-4">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-check text-primary me-2"></i>Two-Tier Caregiver Alerts</h5>
+            <span class="badge bg-light text-secondary border">Real-Time</span>
+          </div>
+          
+          <!-- Alert 1: Proactive Risk -->
+          <div class="p-3 mb-3 rounded-3" style="background-color: #fffbeb; border: 1px solid #fde68a;">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="badge bg-warning text-dark fw-bold">1. Proactive Risk Alert</span>
+              <span class="small text-muted">Machine Learning</span>
+            </div>
+            <div class="fw-semibold text-dark small">Upcoming Missed-Dose Probability > 70%</div>
+            <div class="text-muted small mt-1">Alerts caregivers before the reminder time based on 7-day adherence trends, response delays, and regimen load.</div>
+          </div>
+          
+          <!-- Alert 2: Missed Dose -->
+          <div class="p-3 rounded-3" style="background-color: #fef2f2; border: 1px solid #fca5a5;">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="badge bg-danger fw-bold">2. Confirmed Missed Dose</span>
+              <span class="small text-muted">Escalation Window</span>
+            </div>
+            <div class="fw-semibold text-dark small">Unanswered after 30 minutes</div>
+            <div class="text-muted small mt-1">Automatically marks the dose as MISSED after escalating at 10, 20, and 30 minutes with no response.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Demonstration Access Cards -->
+<div class="container py-5">
+  <div class="text-center mb-5">
+    <h2 class="fw-bold text-dark">Explore with Demo Accounts</h2>
+    <p class="text-muted">Test each role instantly without needing manual setup.</p>
+  </div>
+  
+  <div class="row g-4">
+    <!-- Patient Card -->
+    <div class="col-md-4">
+      <div class="card card-meditrack h-100 p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="bg-primary-subtle text-primary p-3 rounded-circle">
+            <i class="bi bi-person-heart fs-3"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Patient Portal</h5>
+            <span class="badge bg-light text-dark border">Simple & Accessible</span>
+          </div>
+        </div>
+        <p class="text-muted small">
+          Senior-friendly dashboard with large Taken, Skip, and Snooze buttons. View today's schedule, countdowns, and adherence summaries.
+        </p>
+        <div class="bg-light p-3 rounded-3 small mb-3 border">
+          <div><strong>Demo:</strong> <code>robert.patient@example.com</code></div>
+          <div><strong>Password:</strong> <code>Patient@123</code></div>
+          <div class="text-danger small mt-1"><i class="bi bi-exclamation-triangle"></i> Demonstrates low adherence (High Risk alert)</div>
+        </div>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary mt-auto rounded-pill fw-semibold">
+          Log in as Patient
+        </a>
+      </div>
+    </div>
+
+    <!-- Caregiver Card -->
+    <div class="col-md-4">
+      <div class="card card-meditrack h-100 p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="bg-success-subtle text-success p-3 rounded-circle">
+            <i class="bi bi-people fs-3"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Caregiver Portal</h5>
+            <span class="badge bg-light text-dark border">Monitor & Protect</span>
+          </div>
+        </div>
+        <p class="text-muted small">
+          Link patients using codes, set custom daily or weekday schedules, view real-time adherence rates, and receive proactive & missed dose alerts.
+        </p>
+        <div class="bg-light p-3 rounded-3 small mb-3 border">
+          <div><strong>Demo:</strong> <code>sarah.caregiver@example.com</code></div>
+          <div><strong>Password:</strong> <code>Caregiver@123</code></div>
+          <div class="text-success small mt-1"><i class="bi bi-check2-circle"></i> Linked to 3 demo patients</div>
+        </div>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-success mt-auto rounded-pill fw-semibold">
+          Log in as Caregiver
+        </a>
+      </div>
+    </div>
+
+    <!-- Administrator Card -->
+    <div class="col-md-4">
+      <div class="card card-meditrack h-100 p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="bg-info-subtle text-info p-3 rounded-circle">
+            <i class="bi bi-sliders fs-3"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Admin & ML Center</h5>
+            <span class="badge bg-light text-dark border">Analytics & Governance</span>
+          </div>
+        </div>
+        <p class="text-muted small">
+          System-wide user statistics, high-risk patient overview, Logistic Regression model metrics (Precision, Recall, ROC-AUC), retrain tool, and CSV export.
+        </p>
+        <div class="bg-light p-3 rounded-3 small mb-3 border">
+          <div><strong>Demo:</strong> <code>admin@meditrack.org</code></div>
+          <div><strong>Password:</strong> <code>Admin@123</code></div>
+          <div class="text-primary small mt-1"><i class="bi bi-cpu"></i> Full ML metrics & CSV exports</div>
+        </div>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-dark mt-auto rounded-pill fw-semibold">
+          Log in as Admin
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Features Section -->
+<div id="features" class="py-5 bg-white border-top border-bottom">
+  <div class="container py-4">
+    <div class="text-center mb-5">
+      <span class="text-primary fw-bold text-uppercase small letter-spacing-1">Features</span>
+      <h2 class="fw-bold text-dark mt-1">Built with Simplicity, Accessibility, and Reliability</h2>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="p-4 border rounded-3 h-100 bg-light-subtle">
+          <i class="bi bi-stopwatch text-primary fs-3 mb-3 d-block"></i>
+          <h5 class="fw-bold">Escalation Reminders</h5>
+          <p class="text-muted small">
+            Reminders escalate automatically at 10, 20, and 30 minutes. If the patient does not respond within 30 minutes, the dose is recorded as MISSED.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-4 border rounded-3 h-100 bg-light-subtle">
+          <i class="bi bi-arrow-repeat text-warning fs-3 mb-3 d-block"></i>
+          <h5 class="fw-bold">10-Minute Snooze Protection</h5>
+          <p class="text-muted small">
+            Patients can snooze active reminders for 10 minutes up to two times. Snoozing tracks delays separately from final dose outcomes.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-4 border rounded-3 h-100 bg-light-subtle">
+          <i class="bi bi-pie-chart text-success fs-3 mb-3 d-block"></i>
+          <h5 class="fw-bold">Adherence Calculation</h5>
+          <p class="text-muted small">
+            Computed strictly as Taken Doses divided by Eligible Doses (Taken + Skipped + Missed). Skipped doses remain distinct from missed ones.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- How It Works Section -->
+<div id="how-it-works" class="container py-5">
+  <div class="text-center mb-5">
+    <h2 class="fw-bold text-dark">How MediTrack Works</h2>
+    <p class="text-muted">A clear workflow connecting patients, caregivers, and intelligent health monitoring.</p>
+  </div>
+  
+  <div class="row g-4 text-center">
+    <div class="col-md-3">
+      <div class="p-3">
+        <div class="display-6 fw-bold text-primary mb-2">1</div>
+        <h6 class="fw-bold">Patient Linking</h6>
+        <p class="text-muted small">Patient registers and receives a unique code (e.g., PT-1001). Caregiver links via code.</p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="p-3">
+        <div class="display-6 fw-bold text-primary mb-2">2</div>
+        <h6 class="fw-bold">Schedule Setup</h6>
+        <p class="text-muted small">Caregiver defines medicines and daily or selected-weekday schedule slots.</p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="p-3">
+        <div class="display-6 fw-bold text-primary mb-2">3</div>
+        <h6 class="fw-bold">Patient Response</h6>
+        <p class="text-muted small">Patient clicks Taken, Skip, or Snooze (+10m) from their accessible dashboard.</p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="p-3">
+        <div class="display-6 fw-bold text-primary mb-2">4</div>
+        <h6 class="fw-bold">AI Risk Alerts</h6>
+        <p class="text-muted small">Logistic Regression flags high risk (>70%), notifying caregivers proactively.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

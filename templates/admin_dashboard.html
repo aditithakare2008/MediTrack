@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}System Administration — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge bg-dark text-white rounded-pill px-3 py-1">Protected Admin Portal</span>
+        <span class="text-muted small">System Health & Adherence Metrics</span>
+      </div>
+      <h2 class="fw-bold text-dark mb-0"><i class="bi bi-sliders text-primary me-2"></i>MediTrack Operations Center</h2>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin_audit_logs') }}" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-shield-check me-1"></i> Audit &amp; Job Logs
+      </a>
+      <a href="{{ url_for('ml_performance') }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-cpu me-1"></i> ML Model Performance
+      </a>
+      <!-- CSV Export Dropdown -->
+      <div class="dropdown">
+        <button class="btn btn-primary-meditrack dropdown-toggle rounded-pill" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="bi bi-download me-1"></i> Export Application CSVs
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li><a class="dropdown-item" href="{{ url_for('export_csv', record_type='users') }}"><i class="bi bi-people me-2"></i>Export Users CSV</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('export_csv', record_type='reminders') }}"><i class="bi bi-alarm me-2"></i>Export Dose Reminders CSV</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('export_csv', record_type='predictions') }}"><i class="bi bi-cpu me-2"></i>Export ML Predictions CSV</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('export_csv', record_type='alerts') }}"><i class="bi bi-bell me-2"></i>Export Caregiver Alerts CSV</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Key Metric Counters -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Total Registered Users</div>
+        <div class="stat-value text-dark">{{ total_users }}</div>
+        <div class="text-muted small mt-1">
+          <span class="text-primary fw-semibold">{{ patient_count }}</span> Patients • 
+          <span class="text-success fw-semibold">{{ caregiver_count }}</span> Caregivers
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Total Prescribed Medicines</div>
+        <div class="stat-value text-primary">{{ medicine_count }}</div>
+        <div class="text-muted small mt-1">{{ active_schedule_count }} active recurring schedules</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">Recorded Dose Events</div>
+        <div class="stat-value text-dark">{{ total_reminders }}</div>
+        <div class="text-muted small mt-1">
+          <span class="text-success">{{ taken_doses }} taken</span> • 
+          <span class="text-danger">{{ missed_doses }} missed</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-box h-100">
+        <div class="stat-label mb-1">ML Model Status</div>
+        <div class="stat-value text-success">
+          {% if metrics %}{{ (metrics.accuracy * 100)|round(1) }}%{% else %}N/A{% endif %}
+        </div>
+        <div class="text-muted small mt-1">
+          Test Accuracy &bull;
+          <span class="{% if failed_jobs_count > 0 %}text-danger fw-semibold{% else %}text-muted{% endif %}">{{ failed_jobs_count }} failed job(s)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User & Relationship Management -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <div class="card card-meditrack h-100">
+        <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-people text-primary me-2"></i>User Management ({{ users|length }})</h5>
+          <span class="text-muted small">{{ unresolved_alerts_count }} unresolved alerts</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-3">User</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th class="pe-3 text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+                <tr>
+                  <td class="ps-3">
+                    <div class="fw-semibold text-dark">{{ u.full_name }}</div>
+                    <div class="text-muted">{{ u.email }}{% if u.patient_code %} &bull; <code>{{ u.patient_code }}</code>{% endif %}</div>
+                  </td>
+                  <td><span class="badge bg-light text-dark border">{{ u.role|capitalize }}</span></td>
+                  <td>
+                    {% if u.is_active %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                    {% else %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td class="pe-3 text-end">
+                    {% if u.id != current_user.id %}
+                      <form method="POST" action="{{ url_for('admin_toggle_user_active', user_id=u.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %} rounded-pill py-0 px-2">
+                          {{ 'Deactivate' if u.is_active else 'Activate' }}
+                        </button>
+                      </form>
+                    {% else %}
+                      <span class="text-muted">You</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card card-meditrack h-100">
+        <div class="card-header-meditrack">
+          <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-link-45deg text-primary me-2"></i>Caregiver-Patient Links ({{ caregiver_links|length }})</h5>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-3">Caregiver &rarr; Patient</th>
+                <th>Status</th>
+                <th class="pe-3 text-end">Update</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if caregiver_links %}
+                {% for lk in caregiver_links %}
+                  <tr>
+                    <td class="ps-3">
+                      <div class="fw-semibold">{{ lk.caregiver.full_name }}</div>
+                      <div class="text-muted">&rarr; {{ lk.patient.full_name }}</div>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ lk.status }}</span></td>
+                    <td class="pe-3 text-end">
+                      <form method="POST" action="{{ url_for('admin_update_link_status', link_id=lk.id) }}" class="d-inline-flex gap-1">
+                        <select name="status" class="form-select form-select-sm" style="max-width: 110px;">
+                          {% for st in ['APPROVED', 'PENDING', 'REJECTED', 'REVOKED'] %}
+                            <option value="{{ st }}" {% if lk.status == st %}selected{% endif %}>{{ st }}</option>
+                          {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Set</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr><td colspan="3" class="text-center py-4 text-muted">No links configured.</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- High Risk Patients Table -->
+    <div class="col-lg-7">
+      <div class="card card-meditrack h-100">
+        <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold text-dark">
+            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Patients with High Missed-Response Risk (>70%)
+          </h5>
+          <span class="badge bg-danger rounded-pill">{{ high_risk_patients|length }} Identified</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Patient</th>
+                <th>Risk Probability</th>
+                <th>Primary Contributing Factors</th>
+                <th class="pe-4 text-end">Assessed At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if high_risk_patients %}
+                {% for pred in high_risk_patients %}
+                  <tr>
+                    <td class="ps-4">
+                      <div class="fw-bold text-dark">{{ pred.patient.full_name }}</div>
+                      <span class="badge bg-light text-primary border font-monospace">{{ pred.patient.patient_code }}</span>
+                    </td>
+                    <td>
+                      <span class="badge badge-risk-high px-2 py-1 rounded-pill">
+                        {{ pred.probability_percentage }}%
+                      </span>
+                    </td>
+                    <td class="small text-muted" style="max-width: 250px;">
+                      {{ pred.explanation }}
+                    </td>
+                    <td class="pe-4 text-end text-muted small">
+                      {{ pred.created_at.strftime('%d %b, %H:%M') }}
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="4" class="text-center py-5 text-muted">
+                    <i class="bi bi-shield-check text-success fs-2 d-block mb-2"></i>
+                    No patients currently classified in the High Risk tier.
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ML Model Quick Summary Card -->
+    <div class="col-lg-5">
+      <div class="card card-meditrack p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold text-dark mb-0"><i class="bi bi-cpu text-primary me-2"></i>ML Model Metrics</h5>
+          <a href="{{ url_for('ml_performance') }}" class="small text-primary fw-semibold">Detailed View</a>
+        </div>
+        
+        {% if metrics %}
+          <div class="bg-light p-3 rounded-3 mb-3 border">
+            <div class="row text-center g-2">
+              <div class="col-6 border-end">
+                <div class="text-muted small">Precision</div>
+                <div class="fs-4 fw-bold text-dark">{{ (metrics.precision * 100)|round(1) }}%</div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted small">Recall</div>
+                <div class="fs-4 fw-bold text-dark">{{ (metrics.recall * 100)|round(1) }}%</div>
+              </div>
+            </div>
+            <div class="row text-center g-2 border-top pt-2 mt-2">
+              <div class="col-6 border-end">
+                <div class="text-muted small">F1-Score</div>
+                <div class="fs-4 fw-bold text-dark">{{ (metrics.f1_score * 100)|round(1) }}%</div>
+              </div>
+              <div class="col-6">
+                <div class="text-muted small">ROC-AUC</div>
+                <div class="fs-4 fw-bold text-primary">{{ (metrics.roc_auc * 100)|round(1) }}%</div>
+              </div>
+            </div>
+          </div>
+          
+          <p class="text-muted small mb-3">
+            {{ metrics.evaluation_summary }}
+          </p>
+
+          <form method="POST" action="{{ url_for('admin_retrain_model') }}">
+            <button type="submit" class="btn btn-outline-primary w-100 rounded-pill" onclick="return confirm('Retrain Logistic Regression model pipeline now?');">
+              <i class="bi bi-arrow-repeat me-1"></i> Retrain Model Pipeline
+            </button>
+          </form>
+        {% else %}
+          <div class="text-center py-4 text-muted small">
+            Model metrics not available. Please run model training.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

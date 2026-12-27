@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Daily & Monthly Summary — {{ patient.full_name }} — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <span class="badge bg-light text-primary border font-monospace mb-1">{{ patient.patient_code }}</span>
+      <h2 class="fw-bold text-dark mb-0">
+        <i class="bi bi-clipboard2-data text-primary me-2"></i>Caregiver Summary: {{ patient.full_name }}
+      </h2>
+      <p class="text-muted small mb-0">Daily ({{ summary.target_date.strftime('%d %b %Y') }}) &amp; Monthly ({{ summary.month_name }} {{ summary.year }}) adherence overview</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('caregiver_patient_calendar', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-calendar3 me-1"></i> Calendar View
+      </a>
+      <a href="{{ url_for('caregiver_patient_details', patient_id=patient.id) }}" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-arrow-left me-1"></i> Patient Details
+      </a>
+    </div>
+  </div>
+
+  <!-- Date Picker -->
+  <div class="card card-meditrack p-3 mb-4">
+    <form method="GET" action="{{ url_for('caregiver_patient_summary', patient_id=patient.id) }}" class="row g-2 align-items-center">
+      <div class="col-auto">
+        <label for="summary-date" class="col-form-label fw-semibold small">Select Summary Date:</label>
+      </div>
+      <div class="col-auto">
+        <input type="date" id="summary-date" name="date" class="form-control form-control-sm" value="{{ summary.target_date.isoformat() }}">
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary-meditrack rounded-pill px-3">Load Summary</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Daily KPI Cards -->
+  <h5 class="fw-bold text-dark mb-3">Daily Summary — {{ summary.target_date.strftime('%A, %d %B %Y') }}</h5>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Scheduled</div><div class="stat-value text-dark">{{ summary.daily.total }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Taken</div><div class="stat-value text-success">{{ summary.daily.taken }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Skipped</div><div class="stat-value text-warning">{{ summary.daily.skipped }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Missed</div><div class="stat-value text-danger">{{ summary.daily.missed }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Pending</div><div class="stat-value text-primary">{{ summary.daily.pending }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="stat-box h-100"><div class="stat-label">Adherence</div><div class="stat-value text-primary">{% if summary.daily.adherence_pct is not none %}{{ summary.daily.adherence_pct }}%{% else %}&mdash;{% endif %}</div></div></div>
+  </div>
+
+  <!-- Monthly & Risk/Alerts Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="card card-meditrack p-4 h-100">
+        <h5 class="fw-bold text-dark mb-3">{{ summary.month_name }} {{ summary.year }} Totals</h5>
+        <div class="row text-center g-2 bg-light rounded-3 border p-3 mb-3">
+          <div class="col-3 border-end"><div class="small text-muted">Taken</div><div class="fs-4 fw-bold text-success">{{ summary.monthly.taken }}</div></div>
+          <div class="col-3 border-end"><div class="small text-muted">Skipped</div><div class="fs-4 fw-bold text-warning">{{ summary.monthly.skipped }}</div></div>
+          <div class="col-3 border-end"><div class="small text-muted">Missed</div><div class="fs-4 fw-bold text-danger">{{ summary.monthly.missed }}</div></div>
+          <div class="col-3"><div class="small text-muted">Pending</div><div class="fs-4 fw-bold text-primary">{{ summary.monthly.pending }}</div></div>
+        </div>
+        <div class="d-flex justify-content-between small">
+          <span class="text-muted">Monthly Adherence Rate:</span>
+          <strong class="text-dark">{% if summary.monthly.adherence_pct is not none %}{{ summary.monthly.adherence_pct }}%{% else %}No eligible doses{% endif %}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card card-meditrack p-4 h-100">
+        <h5 class="fw-bold text-dark mb-3">Attention Indicators</h5>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="text-muted">Current AI Risk Category</span>
+          {% if summary.latest_pred %}
+            <span class="badge {% if summary.latest_pred.risk_level == 'HIGH' %}badge-risk-high{% elif summary.latest_pred.risk_level == 'MEDIUM' %}badge-risk-medium{% else %}badge-risk-low{% endif %} px-3 py-1 rounded-pill">
+              {{ summary.latest_pred.risk_level }} ({{ summary.latest_pred.probability_percentage }}%)
+            </span>
+          {% else %}
+            <span class="badge bg-light text-muted border">No assessment yet</span>
+          {% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="text-muted">Unacknowledged Alerts (NEW)</span>
+          <strong class="{% if summary.unacked_alerts > 0 %}text-danger{% else %}text-success{% endif %}">{{ summary.unacked_alerts }}</strong>
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2">
+          <span class="text-muted">Total Unresolved Alerts</span>
+          <strong class="{% if summary.unresolved_alerts > 0 %}text-warning{% else %}text-success{% endif %}">{{ summary.unresolved_alerts }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recurring Missed-Dose Reasons & Active Schedule -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="card card-meditrack p-4 h-100">
+        <h5 class="fw-bold text-dark mb-3">Recurring Missed/Skip Reasons (30 Days)</h5>
+        {% if reason_stats.breakdown %}
+          {% for r in reason_stats.breakdown %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>{{ r.label }}</span>
+                <strong>{{ r.count }} ({{ r.pct }}%)</strong>
+              </div>
+              <div class="adherence-bar-container">
+                <div class="bg-warning" style="height:100%; width: {{ r.pct }}%;"></div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted small">No patient-reported reasons recorded in the past 30 days.</div>
+        {% endif %}
+        {% if reason_stats.unreported_count > 0 %}
+          <div class="text-muted small mt-2">{{ reason_stats.unreported_count }} missed/skipped dose(s) have no reported reason.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card card-meditrack p-4 h-100">
+        <h5 class="fw-bold text-dark mb-3">Active Medicine Schedule</h5>
+        {% if summary.upcoming_schedule %}
+          <ul class="list-group list-group-flush">
+            {% for s in summary.upcoming_schedule %}
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="fw-bold text-dark">{{ s.medicine.name }}</span>
+                  <span class="text-muted small">({{ s.medicine.dosage }})</span>
+                  <div class="text-muted small">{{ s.get_days_display() }}</div>
+                </div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fs-6">{{ s.scheduled_time }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-muted small">No active recurring schedules configured.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

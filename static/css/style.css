@@ -1,0 +1,475 @@
+/* ==========================================================================
+   MediTrack — Clean Healthcare Light Theme CSS
+   Primary Soft Blue: #2563EB / #1D4ED8
+   Background Light: #F8FAFC
+   Card/Surface: #FFFFFF
+   Border: #E2E8F0
+   Text Dark: #1E293B / #334155
+   Muted: #64748B
+   Accents: Green #059669, Amber #D97706, Red #DC2626
+   ========================================================================== */
+
+:root {
+  --primary-blue: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-light: #eff6ff;
+  --surface-white: #ffffff;
+  --bg-light: #f8fafc;
+  --bg-subtle: #f1f5f9;
+  --border-color: #e2e8f0;
+  --border-focus: #93c5fd;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-light);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Light Navbar */
+.navbar-meditrack {
+  background-color: var(--surface-white);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  padding: 0.75rem 1.5rem;
+}
+
+.navbar-brand {
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: var(--primary-blue) !important;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navbar-brand .brand-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--primary-light);
+  color: var(--primary-blue);
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid #bfdbfe;
+}
+
+.nav-link {
+  font-weight: 500;
+  color: #475569 !important;
+  padding: 0.5rem 0.85rem !important;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease-in-out;
+}
+
+.nav-link:hover, .nav-link.active {
+  color: var(--primary-blue) !important;
+  background-color: var(--primary-light);
+}
+
+/* Cards */
+.card-meditrack {
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-meditrack:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.card-header-meditrack {
+  background-color: var(--surface-white);
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 600;
+  padding: 1rem 1.25rem;
+  border-top-left-radius: var(--radius-md) !important;
+  border-top-right-radius: var(--radius-md) !important;
+}
+
+/* Stat Cards */
+.stat-box {
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Accessible Buttons */
+.btn-primary-meditrack {
+  background-color: var(--primary-blue);
+  border-color: var(--primary-blue);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 1.25rem;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary-meditrack:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #ffffff;
+}
+
+.btn-large-accessible {
+  font-size: 1.15rem;
+  padding: 0.85rem 1.75rem;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+}
+
+/* Dose Response Buttons */
+.btn-taken {
+  background-color: #059669;
+  border-color: #059669;
+  color: white;
+  font-weight: 700;
+}
+.btn-taken:hover {
+  background-color: #047857;
+  border-color: #047857;
+  color: white;
+}
+
+.btn-skip {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+  font-weight: 600;
+}
+.btn-skip:hover {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.btn-snooze {
+  background-color: #d97706;
+  border-color: #d97706;
+  color: white;
+  font-weight: 600;
+}
+.btn-snooze:hover {
+  background-color: #b45309;
+  border-color: #b45309;
+  color: white;
+}
+
+/* Status Badges */
+.badge-status {
+  padding: 0.35rem 0.65rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.025em;
+}
+
+.badge-taken {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.badge-pending {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.badge-skipped {
+  background-color: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.badge-missed {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+/* Risk Badges */
+.badge-risk-low {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+  font-weight: 600;
+}
+
+.badge-risk-medium {
+  background-color: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+  font-weight: 600;
+}
+
+.badge-risk-high {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  font-weight: 600;
+}
+
+/* Adherence progress bar */
+.adherence-bar-container {
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+}
+
+/* Reminder Card for Patient */
+.reminder-action-card {
+  border-left: 5px solid var(--primary-blue);
+  background: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1rem;
+  border-top: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.reminder-action-card.escalated {
+  border-left-color: #dc2626;
+  background-color: #fffaf0;
+}
+
+/* Alert Notification Banner */
+.alert-proactive {
+  background-color: #fffbeb;
+  border-left: 4px solid #f59e0b;
+  color: #92400e;
+}
+
+.alert-missed {
+  background-color: #fef2f2;
+  border-left: 4px solid #ef4444;
+  color: #991b1b;
+}
+
+/* Footer */
+footer {
+  margin-top: auto;
+  background-color: var(--surface-white);
+  border-top: 1px solid var(--border-color);
+  padding: 1.5rem 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Dashboard Layout & Responsiveness Enhancements */
+main,
+.card-meditrack,
+.stat-box,
+.reminder-action-card {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.patient-hero-banner {
+  background: linear-gradient(110deg, #ffffff 0%, #eff6ff 65%, #dbeafe 100%);
+  border: 1px solid #bfdbfe;
+}
+
+.patient-code-box {
+  background-color: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.section-heading {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 0;
+}
+
+.reminder-action-card {
+  padding: 1.15rem 1.25rem;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.reminder-action-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.reminder-action-card:last-child {
+  margin-bottom: 0;
+}
+
+.chart-wrapper {
+  position: relative;
+  height: 220px;
+  width: 100%;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.reminder-settings-card {
+  background-color: #ffffff;
+  border: 1px solid #bfdbfe;
+}
+
+.reminder-pref-item {
+  background-color: var(--bg-light);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 1rem 1.15rem;
+  height: 100%;
+}
+
+.reminder-pref-item .form-check-input {
+  width: 2.75rem;
+  height: 1.45rem;
+  cursor: pointer;
+}
+
+.reminder-pref-item .form-check-input:checked {
+  background-color: var(--primary-blue);
+  border-color: var(--primary-blue);
+}
+
+.upcoming-dose-item {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-light);
+}
+
+.upcoming-dose-item.escalated {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+/* Responsive adjustments */
+@media (max-width: 991.98px) {
+  .navbar-meditrack {
+    padding: 0.65rem 1rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .stat-box {
+    padding: 1rem;
+  }
+
+  .stat-value {
+    font-size: 1.5rem;
+  }
+
+  .patient-code-box {
+    width: 100%;
+    text-align: center;
+  }
+
+  .reminder-action-card {
+    padding: 1rem;
+  }
+
+  .navbar-brand .brand-badge {
+    display: none;
+  }
+}
+
+/* Monthly Adherence Calendar */
+.calendar-grid {
+  table-layout: fixed;
+}
+
+.calendar-grid th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.calendar-day {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  min-height: 76px;
+  padding: 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background-color: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.calendar-day:hover {
+  border-color: var(--primary-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+.calendar-day.outside {
+  opacity: 0.4;
+  background-color: var(--bg-subtle);
+}
+
+.calendar-day.today {
+  border: 2px solid var(--primary-blue);
+}
+
+.calendar-day.selected {
+  box-shadow: 0 0 0 2px #93c5fd;
+  background-color: #eff6ff;
+}
+
+.calendar-day.state-complete {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.calendar-day.state-missed {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.calendar-day.state-skipped {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+
+.calendar-day.state-partial {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+@media (max-width: 767.98px) {
+  .calendar-day {
+    min-height: 54px;
+    padding: 0.25rem;
+    font-size: 0.75rem;
+  }
+}

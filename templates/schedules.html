@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Schedules — {{ patient.full_name }} — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <span class="badge bg-light text-primary border font-monospace mb-1">{{ patient.patient_code }}</span>
+      <h2 class="fw-bold text-dark mb-0"><i class="bi bi-calendar3 text-primary me-2"></i>Medicine Schedules for {{ patient.full_name }}</h2>
+      <p class="text-muted small mb-0">Configure reminder times and recurring schedules (daily or selected weekdays).</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('caregiver_patient_details', patient_id=patient.id) }}" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-arrow-left me-1"></i> Patient Details
+      </a>
+      <a href="{{ url_for('manage_medicines', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-capsule me-1"></i> Manage Medicines
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Add Schedule Form -->
+    <div class="col-lg-5">
+      <div class="card card-meditrack p-4">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Create New Schedule</h5>
+        
+        {% if medicines %}
+          <form method="POST" action="{{ url_for('manage_schedules', patient_id=patient.id) }}">
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="medicine_id">Select Medicine <span class="text-danger">*</span></label>
+              <select name="medicine_id" id="medicine_id" class="form-select" required>
+                <option value="" disabled {% if not request.args.get('med_id') %}selected{% endif %}>Choose active medicine...</option>
+                {% for med in medicines %}
+                  <option value="{{ med.id }}" {% if request.args.get('med_id')|int == med.id %}selected{% endif %}>
+                    {{ med.name }} ({{ med.dosage }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="scheduled_time">Reminder Time (24h) <span class="text-danger">*</span></label>
+              <input type="time" class="form-control" id="scheduled_time" name="scheduled_time" required>
+              <div class="form-text text-muted">e.g. 08:00 for morning, 20:30 for evening</div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label fw-semibold small" for="start_date">Start Date</label>
+                <input type="date" class="form-control form-control-sm" id="start_date" name="start_date">
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-semibold small" for="end_date">End Date (Optional)</label>
+                <input type="date" class="form-control form-control-sm" id="end_date" name="end_date">
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Frequency Type <span class="text-danger">*</span></label>
+              <div class="d-flex gap-3 mb-2">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="frequency_type" id="freq_daily" value="daily" checked onchange="toggleWeekdaySelection(false)">
+                  <label class="form-check-label" for="freq_daily">Every Day</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="frequency_type" id="freq_custom" value="selected_days" onchange="toggleWeekdaySelection(true)">
+                  <label class="form-check-label" for="freq_custom">Selected Weekdays</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Weekday Checkboxes -->
+            <div id="weekday_container" class="mb-3 p-3 bg-light rounded-3 border" style="display: none;">
+              <label class="form-label small fw-bold text-dark">Select Days of Week</label>
+              <div class="d-flex flex-wrap gap-2">
+                {% set days = [('0', 'Mon'), ('1', 'Tue'), ('2', 'Wed'), ('3', 'Thu'), ('4', 'Fri'), ('5', 'Sat'), ('6', 'Sun')] %}
+                {% for val, name in days %}
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="days" id="day_{{ val }}" value="{{ val }}">
+                    <label class="form-check-label small" for="day_{{ val }}">{{ name }}</label>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="alert alert-info-light py-2 px-3 small mb-3">
+              <i class="bi bi-info-circle me-1"></i> Saving this schedule immediately generates today's reminder dose for the patient.
+            </div>
+
+            <button type="submit" class="btn btn-primary-meditrack w-100 rounded-pill py-2">
+              <i class="bi bi-plus-lg me-1"></i> Save Reminder Schedule
+            </button>
+          </form>
+        {% else %}
+          <div class="p-3 bg-light rounded-3 text-center text-muted small">
+            <i class="bi bi-capsule fs-3 d-block mb-2 text-primary"></i>
+            Please add at least one active medicine before configuring schedules.
+            <div class="mt-2">
+              <a href="{{ url_for('manage_medicines', patient_id=patient.id) }}" class="btn btn-sm btn-primary-meditrack rounded-pill">
+                Add Medicine
+              </a>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Active Schedules Table -->
+    <div class="col-lg-7">
+      <div class="card card-meditrack">
+        <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold text-dark">Scheduled Dose Slots ({{ schedules|length }})</h5>
+          <span class="text-muted small">Automatic dose generation</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Time</th>
+                <th>Medicine</th>
+                <th>Frequency</th>
+                <th>Status</th>
+                <th class="pe-4 text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if schedules %}
+                {% for sched in schedules %}
+                  <tr>
+                    <td class="ps-4">
+                      <span class="fs-5 fw-bold text-dark font-monospace">{{ sched.scheduled_time }}</span>
+                    </td>
+                    <td>
+                      <div class="fw-semibold text-dark">{{ sched.medicine.name }}</div>
+                      <span class="badge bg-light text-secondary border">{{ sched.medicine.dosage }}</span>
+                    </td>
+                    <td>
+                      <span class="badge bg-light text-dark border">{{ sched.get_days_display() }}</span>
+                    </td>
+                    <td>
+                      {% if sched.is_active %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                      {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>
+                      {% endif %}
+                    </td>
+                    <td class="pe-4 text-end">
+                      <div class="d-inline-flex gap-1">
+                        <!-- Edit Schedule Button -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editSchedModal{{ sched.id }}" title="Edit schedule">
+                          <i class="bi bi-pencil"></i>
+                        </button>
+
+                        {% if sched.is_active %}
+                          <form method="POST" action="{{ url_for('delete_schedule', schedule_id=sched.id) }}" onsubmit="return confirm('Deactivating this schedule will cancel future reminders while preserving dose history. Continue?');" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate schedule">
+                              <i class="bi bi-pause-circle"></i>
+                            </button>
+                          </form>
+                        {% endif %}
+                      </div>
+
+                      <!-- Edit Schedule Modal -->
+                      <div class="modal fade text-start" id="editSchedModal{{ sched.id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                          <div class="modal-content">
+                            <div class="modal-header">
+                              <h5 class="modal-title fw-bold">Edit Schedule: {{ sched.medicine.name }}</h5>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ url_for('edit_schedule', schedule_id=sched.id) }}">
+                              <div class="modal-body">
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Reminder Time (24h)</label>
+                                  <input type="time" class="form-control" name="scheduled_time" value="{{ sched.scheduled_time }}" required>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Frequency</label>
+                                  <select class="form-select" name="frequency_type" id="edit_freq_{{ sched.id }}" onchange="document.getElementById('edit_weekdays_{{ sched.id }}').style.display = this.value === 'selected_days' ? 'block' : 'none'">
+                                    <option value="daily" {% if sched.frequency_type == 'daily' %}selected{% endif %}>Every Day</option>
+                                    <option value="selected_days" {% if sched.frequency_type == 'selected_days' %}selected{% endif %}>Selected Weekdays</option>
+                                  </select>
+                                </div>
+                                <div id="edit_weekdays_{{ sched.id }}" class="mb-3 p-3 bg-light rounded-3 border" style="display: {% if sched.frequency_type == 'selected_days' %}block{% else %}none{% endif %};">
+                                  <label class="form-label small fw-bold text-dark">Active Days</label>
+                                  <div class="d-flex flex-wrap gap-2">
+                                    {% set days = [('0', 'Mon'), ('1', 'Tue'), ('2', 'Wed'), ('3', 'Thu'), ('4', 'Fri'), ('5', 'Sat'), ('6', 'Sun')] %}
+                                    {% set sched_days = sched.days_of_week.split(',') %}
+                                    {% for val, name in days %}
+                                      <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="days" value="{{ val }}" id="edit_day_{{ sched.id }}_{{ val }}" {% if val in sched_days %}checked{% endif %}>
+                                        <label class="form-check-label small" for="edit_day_{{ sched.id }}_{{ val }}">{{ name }}</label>
+                                      </div>
+                                    {% endfor %}
+                                  </div>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                  <div class="col-6">
+                                    <label class="form-label fw-semibold small">Start Date</label>
+                                    <input type="date" class="form-control form-control-sm" name="start_date" value="{{ sched.start_date.isoformat() if sched.start_date else '' }}">
+                                  </div>
+                                  <div class="col-6">
+                                    <label class="form-label fw-semibold small">End Date</label>
+                                    <input type="date" class="form-control form-control-sm" name="end_date" value="{{ sched.end_date.isoformat() if sched.end_date else '' }}">
+                                  </div>
+                                </div>
+                                <div class="form-check">
+                                  <input type="checkbox" class="form-check-input" id="is_active_{{ sched.id }}" name="is_active" {% if sched.is_active %}checked{% endif %}>
+                                  <label class="form-check-label" for="is_active_{{ sched.id }}">Schedule is active</label>
+                                </div>
+                              </div>
+                              <div class="modal-footer">
+                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary-meditrack">Save Changes</button>
+                              </div>
+                            </form>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="5" class="text-center py-5 text-muted">
+                    <i class="bi bi-calendar-x fs-2 d-block mb-2 text-muted"></i>
+                    No reminder schedules configured yet.
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleWeekdaySelection(show) {
+  document.getElementById('weekday_container').style.display = show ? 'block' : 'none';
+}
+</script>
+{% endblock %}

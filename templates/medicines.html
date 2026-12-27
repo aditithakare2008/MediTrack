@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Medicines — {{ patient.full_name }} — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <span class="badge bg-light text-primary border font-monospace mb-1">{{ patient.patient_code }}</span>
+      <h2 class="fw-bold text-dark mb-0"><i class="bi bi-capsule text-primary me-2"></i>Medicines for {{ patient.full_name }}</h2>
+      <p class="text-muted small mb-0">Configure prescribed medicines, dosage units, and patient instructions.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('caregiver_patient_details', patient_id=patient.id) }}" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-arrow-left me-1"></i> Patient Details
+      </a>
+      <a href="{{ url_for('manage_schedules', patient_id=patient.id) }}" class="btn btn-outline-primary rounded-pill">
+        <i class="bi bi-calendar3 me-1"></i> Manage Schedules
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Add Medicine Form -->
+    <div class="col-lg-4">
+      <div class="card card-meditrack p-4">
+        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Add New Medicine</h5>
+        <form method="POST" action="{{ url_for('manage_medicines', patient_id=patient.id) }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="name">Medicine Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="name" name="name" placeholder="e.g. Metformin, Lisinopril" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="dosage">Dosage <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="dosage" name="dosage" placeholder="e.g. 500 mg, 1 tablet, 10 ml" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="purpose">Therapeutic Purpose</label>
+            <input type="text" class="form-control" id="purpose" name="purpose" placeholder="e.g. Blood pressure, Diabetes">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="instructions">Instructions</label>
+            <textarea class="form-control" id="instructions" name="instructions" rows="2" placeholder="e.g. Take with food, drink full glass of water"></textarea>
+          </div>
+
+          <div class="border-top pt-3 mt-3">
+            <label class="form-label fw-semibold mb-1">
+              <i class="bi bi-clock text-primary me-1"></i>Daily Reminder Time (Optional)
+            </label>
+            <p class="text-muted small mb-2">Set an initial daily reminder time now, or configure custom schedules later.</p>
+            <div class="row g-2 mb-2">
+              <div class="col-7">
+                <input type="time" class="form-control" name="scheduled_time" placeholder="HH:MM">
+              </div>
+              <div class="col-5">
+                <select class="form-select" name="frequency_type">
+                  <option value="daily" selected>Daily</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-text small text-primary"><i class="bi bi-info-circle me-1"></i>Setting a time immediately schedules today's doses for the patient.</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary-meditrack w-100 rounded-pill py-2 mt-3">
+            <i class="bi bi-check-lg me-1"></i> Save Medicine Record
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Medicines List -->
+    <div class="col-lg-8">
+      <div class="card card-meditrack">
+        <div class="card-header-meditrack d-flex justify-content-between align-items-center">
+          <h5 class="mb-0 fw-bold text-dark">Configured Medicines ({{ medicines|length }})</h5>
+          <span class="text-muted small">Preserves historical dose logs when deactivated</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Medicine & Dosage</th>
+                <th>Reminder Schedule</th>
+                <th>Purpose & Instructions</th>
+                <th>Prescription Status</th>
+                <th class="pe-4 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if medicines %}
+                {% for med in medicines %}
+                  {% set med_schedules = med.schedules.filter_by(is_active=True).all() %}
+                  <tr>
+                    <td class="ps-4">
+                      <div class="fw-bold text-dark">{{ med.name }}</div>
+                      <span class="badge bg-light text-secondary border">{{ med.dosage }}</span>
+                    </td>
+                    <td>
+                      {% if med_schedules %}
+                        {% for s in med_schedules %}
+                          <div class="mb-1">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">
+                              <i class="bi bi-clock me-1"></i>{{ s.scheduled_time }}
+                            </span>
+                            <span class="small text-muted">({{ s.get_days_display() }})</span>
+                          </div>
+                        {% endfor %}
+                        <a href="{{ url_for('manage_schedules', patient_id=patient.id, med_id=med.id) }}" class="small text-primary text-decoration-none">
+                          <i class="bi bi-plus"></i> Add schedule
+                        </a>
+                      {% else %}
+                        <div class="mb-1">
+                          <span class="badge bg-warning-subtle text-warning border border-warning-subtle text-dark">
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>No Schedule
+                          </span>
+                        </div>
+                        <a href="{{ url_for('manage_schedules', patient_id=patient.id, med_id=med.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill small">
+                          <i class="bi bi-calendar-plus me-1"></i>Set Schedule Now
+                        </a>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <div class="small fw-semibold text-secondary">{{ med.purpose or '—' }}</div>
+                      <div class="text-muted small">{{ med.instructions or 'No special instructions' }}</div>
+                    </td>
+                    <td>
+                      {% if med.is_active %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Prescribed (Active)</span>
+                      {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Deactivated</span>
+                      {% endif %}
+                    </td>
+                    <td class="pe-4 text-end">
+                      <div class="d-inline-flex gap-1">
+                        <!-- Edit Button -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editMedModal{{ med.id }}" title="Edit medicine">
+                          <i class="bi bi-pencil"></i>
+                        </button>
+
+                        <!-- Deactivate Button -->
+                        {% if med.is_active %}
+                          <form method="POST" action="{{ url_for('delete_medicine', medicine_id=med.id) }}" onsubmit="return confirm('Deactivating will stop future reminders while preserving all past dose history. Continue?');" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate medicine">
+                              <i class="bi bi-archive"></i>
+                            </button>
+                          </form>
+                        {% endif %}
+                      </div>
+
+                      <!-- Edit Medicine Modal -->
+                      <div class="modal fade text-start" id="editMedModal{{ med.id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                          <div class="modal-content">
+                            <div class="modal-header">
+                              <h5 class="modal-title fw-bold">Edit Medicine: {{ med.name }}</h5>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ url_for('edit_medicine', medicine_id=med.id) }}">
+                              <div class="modal-body">
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Medicine Name</label>
+                                  <input type="text" class="form-control" name="name" value="{{ med.name }}" required>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Dosage</label>
+                                  <input type="text" class="form-control" name="dosage" value="{{ med.dosage }}" required>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Purpose</label>
+                                  <input type="text" class="form-control" name="purpose" value="{{ med.purpose or '' }}">
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label fw-semibold">Instructions</label>
+                                  <textarea class="form-control" name="instructions" rows="2">{{ med.instructions or '' }}</textarea>
+                                </div>
+                                <div class="form-check">
+                                  <input type="checkbox" class="form-check-input" id="is_active_{{ med.id }}" name="is_active" {% if med.is_active %}checked{% endif %}>
+                                  <label class="form-check-label" for="is_active_{{ med.id }}">Medicine is actively prescribed</label>
+                                </div>
+                              </div>
+                              <div class="modal-footer">
+                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary-meditrack">Save Changes</button>
+                              </div>
+                            </form>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="5" class="text-center py-5 text-muted">
+                    <i class="bi bi-capsule fs-2 d-block mb-2 text-muted"></i>
+                    No medicines configured yet for this patient.
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

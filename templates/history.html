@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Medication History — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold text-dark mb-1"><i class="bi bi-journal-medical text-primary me-2"></i>Dose History & Adherence</h2>
+      <p class="text-muted mb-0">Review past scheduled doses, responses, and adherence patterns</p>
+    </div>
+    <a href="{{ url_for('patient_dashboard') }}" class="btn btn-outline-secondary rounded-pill">
+      <i class="bi bi-arrow-left me-1"></i> Dashboard
+    </a>
+  </div>
+
+  <!-- Adherence Filter Bar & Stats -->
+  <div class="card card-meditrack p-4 mb-4">
+    <div class="row align-items-center g-3">
+      <div class="col-md-7">
+        <form method="GET" action="{{ url_for('patient_history') }}" class="row g-2">
+          <div class="col-auto">
+            <select name="days" class="form-select form-select-sm" onchange="this.form.submit()">
+              <option value="7" {% if days_filter == 7 %}selected{% endif %}>Past 7 Days</option>
+              <option value="14" {% if days_filter == 14 %}selected{% endif %}>Past 14 Days</option>
+              <option value="30" {% if days_filter == 30 %}selected{% endif %}>Past 30 Days</option>
+              <option value="90" {% if days_filter == 90 %}selected{% endif %}>Past 90 Days</option>
+            </select>
+          </div>
+          <div class="col-auto">
+            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+              <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
+              <option value="TAKEN" {% if status_filter == 'TAKEN' %}selected{% endif %}>Taken Only</option>
+              <option value="SKIPPED" {% if status_filter == 'SKIPPED' %}selected{% endif %}>Skipped Only</option>
+              <option value="MISSED" {% if status_filter == 'MISSED' %}selected{% endif %}>Missed Only</option>
+            </select>
+          </div>
+          <div class="col-auto">
+            <a href="{{ url_for('patient_history') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+          </div>
+        </form>
+      </div>
+      <div class="col-md-5 text-md-end">
+        <div class="d-inline-flex align-items-center gap-3">
+          <div>
+            <span class="text-muted small">Adherence:</span>
+            <span class="fs-5 fw-bold text-primary">{{ stats.adherence_pct }}%</span>
+          </div>
+          <div class="border-start ps-3">
+            <span class="text-muted small">Taken:</span>
+            <span class="fw-bold text-success">{{ stats.taken }}</span>
+            <span class="text-muted small ms-2">Missed:</span>
+            <span class="fw-bold text-danger">{{ stats.missed }}</span>
+            <span class="text-muted small ms-2">Skipped:</span>
+            <span class="fw-bold text-warning">{{ stats.skipped }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recurring Missed/Skip Reasons Summary -->
+  {% if reason_stats and reason_stats.total_non_taken > 0 %}
+    <div class="card card-meditrack p-3 px-md-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h6 class="fw-bold text-dark mb-0"><i class="bi bi-pie-chart text-warning me-2"></i>Missed &amp; Skipped Dose Reasons ({{ days_filter }} Days)</h6>
+        <span class="text-muted small">{{ reason_stats.reported_count }} of {{ reason_stats.total_non_taken }} with reason provided</span>
+      </div>
+      {% if reason_stats.breakdown %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for r in reason_stats.breakdown %}
+            <span class="badge bg-light text-dark border px-3 py-2">
+              {{ r.label }}: <strong>{{ r.count }}</strong> ({{ r.pct }}%)
+            </span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-muted small">No reasons reported yet. You can optionally add a reason for any missed or skipped dose below.</div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <!-- Historical Records Table -->
+  <div class="card card-meditrack">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Date</th>
+            <th>Scheduled Time</th>
+            <th>Medicine & Dosage</th>
+            <th>Outcome</th>
+            <th>Response Delay</th>
+            <th>Snoozes</th>
+            <th class="pe-4">Reason, Notes &amp; Observation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if events %}
+            {% for event in events %}
+              <tr>
+                <td class="ps-4 fw-semibold">{{ event.scheduled_date.strftime('%d %b %Y') }}</td>
+                <td>{{ event.scheduled_time }}</td>
+                <td>
+                  <span class="fw-bold text-dark">{{ event.medicine_name }}</span>
+                  <span class="badge bg-light text-secondary border ms-1">{{ event.dosage }}</span>
+                </td>
+                <td>
+                  {% if event.status == 'TAKEN' %}
+                    <span class="badge badge-status badge-taken">TAKEN</span>
+                  {% elif event.status == 'SKIPPED' %}
+                    <span class="badge badge-status badge-skipped">SKIPPED</span>
+                  {% elif event.status == 'MISSED' %}
+                    <span class="badge badge-status badge-missed">MISSED</span>
+                  {% else %}
+                    <span class="badge badge-status badge-pending">PENDING</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if event.response_delay_minutes is not none %}
+                    {% if event.response_delay_minutes == 0 %}
+                      <span class="text-success small">On-time (0m)</span>
+                    {% else %}
+                      <span class="text-secondary small">{{ event.response_delay_minutes }} min</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if event.snooze_count > 0 %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ event.snooze_count }} used</span>
+                  {% else %}
+                    <span class="text-muted small">0</span>
+                  {% endif %}
+                </td>
+                <td class="pe-4 text-muted small" style="min-width: 220px;">
+                  {% if event.missed_reason %}
+                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle mb-1">
+                      {{ missed_reason_labels.get(event.missed_reason, event.missed_reason) }}
+                    </span>
+                  {% endif %}
+                  {% if event.notes %}<div>{{ event.notes }}</div>{% endif %}
+                  {% if event.caregiver_observation %}
+                    <div class="text-primary mt-1"><i class="bi bi-chat-left-text me-1"></i><strong>Caregiver:</strong> {{ event.caregiver_observation }}</div>
+                  {% endif %}
+                  {% if event.status in ('MISSED', 'SKIPPED') %}
+                    <form method="POST" action="{{ url_for('patient_update_missed_reason', event_id=event.id) }}" class="d-flex gap-1 mt-1">
+                      <input type="hidden" name="return_to" value="history">
+                      <select name="missed_reason" class="form-select form-select-sm" style="max-width: 170px;">
+                        <option value="">Set reason...</option>
+                        {% for code, label in missed_reasons %}
+                          <option value="{{ code }}" {% if event.missed_reason == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2">Save</button>
+                    </form>
+                  {% elif not event.notes and not event.missed_reason and not event.caregiver_observation %}
+                    &mdash;
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="7" class="text-center py-5 text-muted">
+                <i class="bi bi-clipboard-x fs-2 d-block mb-2"></i>
+                No historical dose records found matching your filters.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

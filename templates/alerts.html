@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Caregiver Alerts Center — MediTrack{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold text-dark mb-1"><i class="bi bi-bell-fill text-danger me-2"></i>Caregiver Alerts Center</h2>
+      <p class="text-muted mb-0">Two-tier notification monitoring: Proactive AI risk warnings and confirmed missed-response events.</p>
+    </div>
+    <div class="d-flex gap-2">
+      {% if unread_count > 0 %}
+        <form method="POST" action="{{ url_for('mark_all_alerts_read') }}">
+          <button type="submit" class="btn btn-outline-secondary rounded-pill">
+            <i class="bi bi-check2-all me-1"></i> Mark All as Read ({{ unread_count }})
+          </button>
+        </form>
+      {% endif %}
+      <a href="{{ url_for('caregiver_dashboard') }}" class="btn btn-primary-meditrack rounded-pill">
+        <i class="bi bi-arrow-left me-1"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- Filters Bar -->
+  <div class="card card-meditrack p-3 mb-4">
+    <div class="row align-items-center g-3">
+      <div class="col-md-7">
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('caregiver_alerts', type='all', status=filter_status) }}" class="btn btn-sm {% if filter_type == 'all' %}btn-primary-meditrack{% else %}btn-outline-secondary{% endif %} rounded-pill">
+            All Types
+          </a>
+          <a href="{{ url_for('caregiver_alerts', type='PROACTIVE_RISK', status=filter_status) }}" class="btn btn-sm {% if filter_type == 'PROACTIVE_RISK' %}btn-warning text-dark fw-bold{% else %}btn-outline-warning text-dark{% endif %} rounded-pill">
+            Proactive Risk
+          </a>
+          <a href="{{ url_for('caregiver_alerts', type='MISSED_DOSE', status=filter_status) }}" class="btn btn-sm {% if filter_type == 'MISSED_DOSE' %}btn-danger fw-bold{% else %}btn-outline-danger{% endif %} rounded-pill">
+            Missed Doses
+          </a>
+        </div>
+      </div>
+      <div class="col-md-5 text-md-end">
+        <div class="d-flex flex-wrap justify-content-md-end gap-1">
+          {% for st_key, st_label in [('all', 'All'), ('UNRESOLVED', 'Unresolved (' ~ unresolved_count ~ ')'), ('NEW', 'New'), ('ACKNOWLEDGED', 'Acknowledged'), ('FOLLOW_UP_REQUIRED', 'Follow-Up'), ('RESOLVED', 'Resolved')] %}
+            <a href="{{ url_for('caregiver_alerts', type=filter_type, status=st_key) }}" class="btn btn-sm {% if filter_status == st_key %}btn-secondary{% else %}btn-outline-secondary{% endif %}">{{ st_label }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts List -->
+  <div class="card card-meditrack">
+    <div class="p-3">
+      {% if alerts %}
+        <div class="list-group list-group-flush">
+          {% for alert in alerts %}
+            <div class="list-group-item p-3 border-0 border-bottom d-flex align-items-start gap-3 {% if not alert.is_read %}bg-light-subtle{% endif %}">
+              <!-- Icon -->
+              <div>
+                {% if alert.alert_type == 'PROACTIVE_RISK' %}
+                  <div class="p-3 rounded-circle bg-warning-subtle text-warning-emphasis">
+                    <i class="bi bi-shield-exclamation fs-4"></i>
+                  </div>
+                {% else %}
+                  <div class="p-3 rounded-circle bg-danger-subtle text-danger">
+                    <i class="bi bi-exclamation-octagon-fill fs-4"></i>
+                  </div>
+                {% endif %}
+              </div>
+
+              <!-- Content -->
+              <div class="flex-grow-1">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+                  <div>
+                    <span class="badge {% if alert.alert_type == 'PROACTIVE_RISK' %}bg-warning text-dark{% else %}bg-danger{% endif %} me-2">
+                      {{ 'AI PROACTIVE RISK' if alert.alert_type == 'PROACTIVE_RISK' else 'CONFIRMED MISSED DOSE' }}
+                    </span>
+                    <span class="badge bg-light text-primary border font-monospace">{{ alert.patient_rel.patient_code }}</span>
+                    <span class="fw-bold text-dark ms-1">{{ alert.patient_rel.full_name }}</span>
+                    {% if alert.lifecycle_status == 'NEW' %}
+                      <span class="badge bg-danger rounded-pill ms-2" style="font-size: 0.65rem;">NEW</span>
+                    {% elif alert.lifecycle_status == 'ACKNOWLEDGED' %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-2" style="font-size: 0.65rem;">ACKNOWLEDGED</span>
+                    {% elif alert.lifecycle_status == 'FOLLOW_UP_REQUIRED' %}
+                      <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill ms-2" style="font-size: 0.65rem;">FOLLOW-UP REQUIRED</span>
+                    {% elif alert.lifecycle_status == 'RESOLVED' %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-2" style="font-size: 0.65rem;">RESOLVED</span>
+                    {% endif %}
+                    {% if alert.escalation_count and alert.escalation_count > 0 %}
+                      <span class="badge bg-dark rounded-pill ms-1" style="font-size: 0.65rem;">Escalated &times;{{ alert.escalation_count }}</span>
+                    {% endif %}
+                  </div>
+                  <span class="text-muted small">{{ alert.created_at.strftime('%A, %d %b %Y at %H:%M') }}</span>
+                </div>
+
+                <h5 class="fw-bold text-dark mt-2 mb-1">{{ alert.title }}</h5>
+                <p class="text-secondary mb-2">{{ alert.message }}</p>
+
+                {% if alert.follow_up_note %}
+                  <div class="p-2 px-3 bg-light border rounded small mb-2">
+                    <i class="bi bi-chat-left-text text-primary me-1"></i><strong>Follow-up Note:</strong> {{ alert.follow_up_note }}
+                  </div>
+                {% endif %}
+
+                <div class="small text-muted mb-2 d-flex flex-wrap gap-3">
+                  {% if alert.acknowledged_at %}
+                    <span><i class="bi bi-check2 text-primary"></i> Acknowledged: {{ alert.acknowledged_at.strftime('%d %b, %H:%M') }}</span>
+                  {% endif %}
+                  {% if alert.resolved_at %}
+                    <span><i class="bi bi-check-all text-success"></i> Resolved: {{ alert.resolved_at.strftime('%d %b, %H:%M') }}</span>
+                  {% endif %}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <a href="{{ url_for('caregiver_patient_details', patient_id=alert.patient_id) }}" class="btn btn-sm btn-outline-primary rounded-pill">
+                    <i class="bi bi-eye me-1"></i> Patient Details
+                  </a>
+
+                  <form method="POST" action="{{ url_for('caregiver_update_alert_status', alert_id=alert.id) }}" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                    <select name="lifecycle_status" class="form-select form-select-sm" style="max-width: 190px;">
+                      <option value="ACKNOWLEDGED" {% if alert.lifecycle_status == 'ACKNOWLEDGED' %}selected{% endif %}>Acknowledge</option>
+                      <option value="FOLLOW_UP_REQUIRED" {% if alert.lifecycle_status == 'FOLLOW_UP_REQUIRED' %}selected{% endif %}>Follow-Up Required</option>
+                      <option value="RESOLVED" {% if alert.lifecycle_status == 'RESOLVED' %}selected{% endif %}>Mark Resolved</option>
+                    </select>
+                    <input type="text" name="follow_up_note" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Optional follow-up note..." value="{{ alert.follow_up_note or '' }}">
+                    <button type="submit" class="btn btn-sm btn-primary-meditrack rounded-pill px-3">Update</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-bell-slash fs-1 d-block mb-3 text-muted"></i>
+          <h5 class="fw-bold text-dark">No Alerts Found</h5>
+          <p class="small text-muted">There are no alerts matching your selected filter criteria.</p>
+          <a href="{{ url_for('caregiver_alerts') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+            Reset Filters
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
