@@ -1,222 +1,421 @@
 # MediTrack — AI-Assisted Medicine Adherence & Health Monitoring System
 
-> **Diploma in Information Technology — Final-Year Capstone Project**  
-> *"MediTrack doesn't just remind patients to take their medicines. It helps caregivers identify when a patient may need attention."*
+> MediTrack doesn't just remind patients to take their medicines. It helps caregivers identify when a patient may need attention.
+
+MediTrack is an AI-assisted web application designed to support medicine adherence among patients, provide caregivers with transparent medication monitoring, and anticipate potential reminder non-response events using Machine Learning.
+
+The system combines medication scheduling, reminder escalation, adherence analytics, predictive risk assessment and caregiver alerts in one platform.
 
 ---
 
-## 1. Project Introduction & Objectives
+## Table of Contents
 
-MediTrack is an AI-assisted web application designed to support medicine adherence for patients, provide transparent health monitoring for caregivers, and proactively anticipate potential reminder non-response events using an explainable Machine Learning pipeline.
-
-### Core Objectives
-1. **Dose Management & Scheduling:** Enable caregivers to schedule daily or selected-weekday medication regimens with custom dosages and patient instructions.
-2. **Senior-Friendly Interaction:** Provide patients with a high-contrast, accessible interface featuring large buttons for **TAKEN**, **SKIP**, and **SNOOZE** (+10 minutes, max 2 snoozes).
-3. **Escalation & Missed Dose Detection:** Automatically escalate reminders at 10, 20, and 30 minutes past the scheduled time. Doses unanswered after 30 minutes are systematically marked as **MISSED**.
-4. **Intelligent Predictive Alerts (Scikit-Learn Logistic Regression):**
-   - **Proactive Risk Alert:** Triggered prior to reminder windows when the ML model predicts a **high probability (>70%)** of non-response based on 7-day adherence trends, response delays, and regimen load.
-   - **Confirmed Missed-Dose Alert:** Triggered immediately when the 30-minute escalation window lapses with no response.
-5. **Audited Adherence Analytics:** Adherence percentage is calculated strictly as:
-   $$\text{Adherence \%} = \left(\frac{\text{TAKEN Eligible Doses}}{\text{Total Eligible Doses (TAKEN + SKIPPED + MISSED)}}\right) \times 100$$
-   *Note: Future and pending doses are excluded from the denominator. Skipped doses are distinguished from missed doses.*
-
-> **Important Clinical Scope:** MediTrack is an adherence behavioral monitoring tool, not a medical diagnostic device or treatment prescription engine. It does not claim physical verification of pill ingestion.
-
----
-
-## 2. Features by User Role
-
-### A. Patient
-- **Registration & Authentication:** Secure sign-up generating a unique Patient Code (e.g., `PT-1001`) to share with caregivers.
-- **Daily Dashboard:** Displays today's scheduled medicines, next reminder countdown, 7-day adherence gauge, and lifetime dose breakdown.
-- **Accessible Reminder Interface:** Clear medicine names, caregiver instructions, and large interactive buttons:
-  - **TAKEN:** Records confirmation, exact timestamp, and response latency.
-  - **SKIP:** Allows intentional skips with optional rationale (e.g., nausea, fasting), preserving adherence distinction.
-  - **SNOOZE:** Postpones reminder by 10 minutes (limited to maximum 2 snoozes per dose).
-- **Dose History:** Audited log with customizable timeframe filters (7, 14, 30, 90 days) and outcome filtering.
-
-### B. Caregiver
-- **Dashboard Overview:** Real-time monitoring cards for all linked patients showing current adherence rates, pending doses, and AI risk tiers.
-- **Patient Linking:** Connect to patients via unique code with relationship tags (e.g., Nurse, Son/Daughter, Guardian).
-- **Prescription & Schedule Management:** Add, edit, and deactivate medicines. Deactivating preserves historical logs while stopping future reminders. Set daily or selected weekday schedules.
-- **Two-Tier Alert Center:**
-  - Filter by **Proactive Risk** vs. **Confirmed Missed Dose**.
-  - Filter by Read / Unread status and acknowledge alerts individually or in bulk.
-- **Deep-Dive Patient Details:** On-demand risk recalculation, 7-day vs. lifetime adherence, and recent dose audit trail.
-
-### C. Administrator
-- **Operational Metrics:** Registered user counts (patients, caregivers, admins), total medicines, schedules, and dose events.
-- **High-Risk Patient Surveillance:** Immediate visibility into patients currently classified in the High Risk tier (>70% miss probability).
-- **ML Governance & Performance Center:** Visual Confusion Matrix, Precision, Recall, F1-Score, ROC-AUC, and feature coefficient interpretability ranking.
-- **Pipeline Retraining:** One-click model retraining with real-time accuracy and metric updates.
-- **Audit Data Export:** Download CSV reports for Users, Dose Reminders, ML Predictions, and Caregiver Alerts.
+1. [Project Overview](#1-project-overview)
+2. [Objectives](#2-objectives)
+3. [Features](#3-features)
+4. [Reminder Management and Adherence Calculation](#4-reminder-management-and-adherence-calculation)
+5. [Machine Learning Pipeline](#5-machine-learning-pipeline)
+6. [Technology Stack](#6-technology-stack)
+7. [Database Architecture](#7-database-architecture)
+8. [Installation and Setup](#8-installation-and-setup)
+9. [Running Automated Tests](#9-running-automated-tests)
+10. [Deployment](#10-deployment)
+11. [Limitations and Future Enhancements](#11-limitations-and-future-enhancements)
+12. [Scope and Disclaimer](#12-scope-and-disclaimer)
+13. [Author](#13-author)
 
 ---
 
-## 3. Technology Stack
+## 1. Project Overview
 
-- **Backend Framework:** Python 3.11+ / Flask 3.1
-- **Database:** SQLite with Flask-SQLAlchemy ORM
-- **Authentication:** Flask-Login with Werkzeug PBKDF2 password hashing
-- **Machine Learning:** Scikit-learn (L2 Regularized Logistic Regression, ColumnTransformer, StandardScaler, OneHotEncoder)
-- **Data Processing:** Pandas, NumPy
-- **Model Storage:** Joblib
-- **Background Task Scheduling:** APScheduler (BackgroundScheduler)
-- **Frontend / UI:** HTML5, CSS3, Bootstrap 5.3, Bootstrap Icons
-- **Visual Analytics:** Chart.js
-- **Testing:** Pytest / Python unittest
+Patients, particularly elderly individuals and people managing long-term medication routines, may forget scheduled medicines or fail to respond to reminders. Caregivers may not always be available to monitor these routines continuously.
+
+MediTrack aims to address this challenge through a centralized medication-adherence monitoring platform.
+
+The application provides three user roles:
+
+- **Patient:** Manages daily medicine reminders and records dose responses.
+- **Caregiver:** Manages medication schedules, monitors patient adherence and receives alerts.
+- **Administrator:** Monitors system activity, evaluates ML performance and manages operational data.
+
+## 2. Objectives
+
+- Enable caregivers to create and manage medication schedules.
+- Provide patients with a simple and accessible reminder interface.
+- Record TAKEN, SKIP and SNOOZE responses.
+- Detect missed doses through a structured reminder escalation process.
+- Estimate potential non-response risk using Machine Learning.
+- Notify caregivers about proactive risk and confirmed missed doses.
+- Maintain auditable medication, prediction and alert histories.
+- Provide adherence analytics for patient monitoring.
+
+## 3. Features
+
+### A. Patient Module
+
+- Secure registration and authentication.
+- Unique Patient Code for caregiver linking.
+- Daily medication dashboard.
+- Upcoming reminder countdown.
+- Seven-day adherence overview.
+- Lifetime dose breakdown.
+- Accessible reminder interface with large action buttons.
+- TAKEN, SKIP and SNOOZE responses.
+- Optional reasons for skipped doses.
+- Snooze functionality with a maximum of two snoozes per dose.
+- Dose history with date and outcome filters.
+
+### B. Caregiver Module
+
+- Dashboard for all linked patients.
+- Patient linking through unique Patient Codes.
+- Relationship identification, such as Nurse, Guardian or Son/Daughter.
+- Add, edit and deactivate medicines.
+- Daily and selected-weekday medication schedules.
+- Patient adherence and ML risk monitoring.
+- Separate proactive-risk and confirmed-missed-dose alerts.
+- Read/unread alert filtering.
+- Individual and bulk alert acknowledgement.
+- Patient-specific dose history and risk information.
+- On-demand risk recalculation.
+
+### C. Administrator Module
+
+- Operational statistics for patients, caregivers and administrators.
+- Total medicines, schedules and dose-event monitoring.
+- High-risk patient surveillance.
+- ML performance evaluation.
+- Confusion matrix visualization.
+- Precision, Recall, F1-Score and ROC-AUC reporting.
+- Feature coefficient interpretability.
+- Model retraining functionality.
+- CSV exports for users, reminders, predictions and caregiver alerts.
 
 ---
 
-## 4. Machine Learning Pipeline & Explainability
+## 4. Reminder Management and Adherence Calculation
+
+MediTrack uses a structured reminder-response workflow.
+
+### Dose Response Actions
+
+| Action | System Behaviour |
+|---|---|
+| TAKEN | Records dose confirmation and response timestamp. |
+| SKIP | Records an intentional skipped dose with an optional reason. |
+| SNOOZE | Postpones the reminder by 10 minutes. Maximum two snoozes per dose. |
+| No Response | Escalates reminders and eventually marks the dose as MISSED. |
+
+### Reminder Escalation
+
+The reminder system follows a 10, 20 and 30-minute escalation sequence.
+
+Doses without a response after the 30-minute window are marked as MISSED, with a corresponding caregiver alert.
+
+### Adherence Calculation
+
+Adherence is calculated using eligible dose outcomes:
+
+**Adherence (%) = (TAKEN Eligible Doses / Total Eligible Doses) × 100**
+
+Where:
+
+**Total Eligible Doses = TAKEN + SKIPPED + MISSED**
+
+- Future and pending doses are excluded from the denominator.
+- Skipped doses are distinguished from missed doses.
+- Only eligible dose records are included in the calculation.
+
+---
+
+## 5. Machine Learning Pipeline
+
+MediTrack uses a Logistic Regression classification model implemented with Scikit-learn.
 
 ### Objective
-Estimate the probability $P(\text{Missed}=1)$ that a patient will fail to respond to an upcoming medicine reminder within the 30-minute window.
 
-### Features Utilized
-1. `adherence_7d`: Percentage of taken doses over eligible scheduled doses in previous 7 days (float, 0–100).
-2. `missed_7d`: Number of unanswered reminders in previous 7 days (integer).
-3. `avg_delay_min`: Average response latency in minutes across responded doses (float).
-4. `meds_per_day`: Number of active medicines in the patient's daily regimen (integer).
-5. `age`: Patient age (integer, imputed with mean if unprovided).
-6. `time_of_day`: Slot category (`morning`, `afternoon`, `evening`).
-7. `day_of_week`: Day index (0=Monday through 6=Sunday).
+The model estimates:
+
+`P(Missed = 1)`
+
+This represents the estimated probability that a patient will not respond to an upcoming medicine reminder within the 30-minute response window.
+
+### Input Features
+
+| Feature | Description |
+|---|---|
+| `adherence_7d` | Patient's seven-day adherence percentage. |
+| `missed_7d` | Number of missed reminders in the previous seven days. |
+| `avg_delay_min` | Average response latency in minutes. |
+| `meds_per_day` | Number of active medicines in the daily regimen. |
+| `age` | Patient age, with mean imputation when unavailable. |
+| `time_of_day` | Morning, afternoon or evening. |
+| `day_of_week` | Day index, Monday = 0 through Sunday = 6. |
 
 ### Risk Classification
-- **LOW:** Probability $< 0.40$
-- **MEDIUM:** $0.40 \le \text{Probability} \le 0.70$
-- **HIGH:** $\text{Probability} > 0.70$ *(Automatically triggers a Proactive Caregiver Alert)*
 
-### Graceful Fallback
-If a patient has fewer than 3 completed dose records, the system displays:  
-`"Insufficient data for prediction (at least 3 completed dose records required)"` instead of generating an unfounded estimate.
+| Risk Level | Predicted Probability |
+|---|---|
+| LOW | Below 40% |
+| MEDIUM | 40% to 70%, inclusive |
+| HIGH | Above 70% |
 
----
+A HIGH classification can trigger a proactive caregiver alert.
 
-## 5. Database Schema & Architecture
+### Insufficient Data Handling
 
-```
-+--------------------+        +-------------------------+        +--------------------+
-|       users        | 1    * |    caregiver_patient    | *    1 |       users        |
-| (Caregiver/Patient)|<-------| (caregiver_id, pt_id)   |------->| (Patient/Caregiver)|
-+--------------------+        +-------------------------+        +--------------------+
-          | 1                                                              | 1
-          |                                                                |
-          | *                                                              | *
-+--------------------+        +-------------------------+        +--------------------+
-|     medicines      | 1    * |        schedules        | 1    * |  reminder_events   |
-| (name, dosage,     |<-------| (time, frequency, days, |<-------| (dose snapshots,   |
-|  purpose, active)  |        |  patient_id)            |        |  status, snoozes)  |
-+--------------------+        +-------------------------+        +--------------------+
-                                                                           | 1
-                                                                           |
-                                              +----------------------------+----------------------------+
-                                              | *                                                       | *
-                                     +--------------------+                                    +--------------------+
-                                     |    predictions     |                                    |       alerts       |
-                                     | (prob, risk_level, |                                    | (PROACTIVE_RISK /  |
-                                     |  explanation)      |                                    |  MISSED_DOSE)      |
-                                     +--------------------+                                    +--------------------+
-```
+The system avoids generating an unsupported prediction when fewer than three completed dose records are available.
+
+Instead, it displays:
+
+`Insufficient data for prediction (at least 3 completed dose records required)`
+
+### ML Pipeline Components
+
+- Logistic Regression with L2 regularization.
+- ColumnTransformer.
+- StandardScaler.
+- OneHotEncoder.
+- Pandas and NumPy for data processing.
+- Joblib for model artifact storage.
+
+The administrator can view model performance metrics and retrain the model.
 
 ---
 
-## 6. Installation & Setup Instructions (Windows / VS Code)
+## 6. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python 3.11+ |
+| Backend Framework | Flask 3.1 |
+| ORM | Flask-SQLAlchemy |
+| Local Database | SQLite |
+| Production Database | Neon PostgreSQL |
+| Authentication | Flask-Login |
+| Password Security | Werkzeug password hashing |
+| Machine Learning | Scikit-learn |
+| Data Processing | Pandas, NumPy |
+| Model Storage | Joblib |
+| Background Scheduling | APScheduler |
+| Frontend | HTML5, CSS3, JavaScript |
+| UI Framework | Bootstrap 5.3 |
+| Icons | Bootstrap Icons |
+| Visual Analytics | Chart.js |
+| Testing | Pytest / Python unittest |
+| Application Server | Gunicorn |
+| Deployment | Render |
+| Version Control | Git and GitHub |
+
+---
+
+## 7. Database Architecture
+
+MediTrack uses a relational database structure to manage users, medication schedules, dose records, predictions and caregiver alerts.
+
+### Main Database Entities
+
+| Entity | Description |
+|---|---|
+| `users` | Stores patient, caregiver and administrator accounts. |
+| `caregiver_patient` | Maintains relationships between caregivers and patients. |
+| `medicines` | Stores medicine details and active status. |
+| `schedules` | Stores medication timings, frequency and selected weekdays. |
+| `reminder_events` | Stores dose snapshots, response statuses and snooze records. |
+| `predictions` | Stores ML prediction probabilities, risk levels and explanations. |
+| `alerts` | Stores proactive-risk and confirmed-missed-dose alerts. |
+
+### Database Relationships
+
+The database structure connects users to their medicines and schedules, schedules to reminder events, and reminder events to related predictions and caregiver alerts.
+
+The application uses SQLite for local development and Neon PostgreSQL for the deployed environment.
+
+---
+
+## 8. Installation and Setup
 
 ### Prerequisites
-- Python 3.11 or higher installed (`python --version`)
-- Git installed (optional)
-- VS Code or preferred IDE
 
-### Step 1: Open Terminal in Project Directory
-```powershell
-cd "C:\Users\Aditi Thakare\.gemini\antigravity\scratch\meditrack"
+- Python 3.11 or higher.
+- Git (optional).
+- VS Code or another Python-compatible IDE.
+
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/aditithakare2008/MediTrack.git
+cd MediTrack
 ```
 
-### Step 2: Create and Activate Virtual Environment
-```powershell
-# Create virtual environment
-python -m venv venv
+Alternatively, download the repository as a ZIP file and extract it.
 
-# Activate on Windows PowerShell
-.\venv\Scripts\Activate.ps1
+### Step 2: Create a Virtual Environment
 
-# (If script execution is disabled on PowerShell, run: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass)
+For Windows:
+
+```bash
+python -m venv .venv
 ```
+
+Activate it in Command Prompt:
+
+```cmd
+.venv\Scripts\activate
+```
+
+For PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+If script execution is disabled in PowerShell, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Then activate the environment again.
 
 ### Step 3: Install Dependencies
-```powershell
+
+```bash
 pip install -r requirements.txt
 ```
 
-### Step 4: Train the ML Model Artifacts
-```powershell
+### Step 4: Configure Environment Variables
+
+Create a local `.env` file using the provided `.env.example` template.
+
+Configure the required application settings, including:
+
+- `SECRET_KEY`
+- `DATABASE_URL`
+- `TIMEZONE`
+
+For local development, the database can use SQLite.
+
+Do not upload `.env` files, database passwords or secret keys to GitHub.
+
+### Step 5: Prepare the Database and ML Model
+
+Follow the database initialization and model-training instructions provided by the current project files.
+
+For local development, initialize the database using the application's supported database initialization command.
+
+Train the ML model if the required model artifacts are not already available:
+
+```bash
 python train_model.py
 ```
-*Outputs `ml_artifacts/model.joblib` and `ml_artifacts/metrics.json`.*
 
-### Step 5: Seed the Database with Demo Records
-```powershell
-python seed_data.py
-```
+The training process generates the model artifacts:
 
-### Step 6: Start the Flask Application
-```powershell
+- `ml_artifacts/model.joblib`
+- `ml_artifacts/metrics.json`
+
+### Step 6: Start the Application
+
+```bash
 python app.py
 ```
-Open your web browser and navigate to: **`http://127.0.0.1:5000`**
+
+Open the application in your browser:
+
+`http://127.0.0.1:5000`
 
 ---
 
-## 7. Pre-Configured Demo Accounts
+## 9. Running Automated Tests
 
-| Role | Email | Password | Scenario / Characteristics |
-| :--- | :--- | :--- | :--- |
-| **System Admin** | `admin@meditrack.org` | `Admin@123` | Full administrative control, ML performance evaluation, CSV export |
-| **Caregiver** | `sarah.caregiver@example.com` | `Caregiver@123` | Registered Nurse linked to John, Eleanor, and Robert |
-| **Caregiver** | `raj.caregiver@example.com` | `Caregiver@123` | Attending Physician linked to Anita and John |
-| **Patient (Low Risk)** | `john.patient@example.com` | `Patient@123` | **High Adherence (~92%)**, Low ML Risk, Metformin & Amlodipine |
-| **Patient (Med Risk)** | `eleanor.patient@example.com` | `Patient@123` | **Moderate Adherence (~70%)**, Medium ML Risk, occasional skips |
-| **Patient (High Risk)**| `robert.patient@example.com` | `Patient@123` | **Low Adherence (~45%)**, High ML Risk (>70%), triggers proactive alerts |
-| **Patient (New Data)** | `anita.patient@example.com` | `Patient@123` | **Brand New Patient (<3 doses)**, tests "Insufficient Data" state |
+MediTrack includes automated tests covering authentication, role-based access, reminder management, adherence calculations, ML predictions and caregiver authorization.
+
+Run the test suite:
+
+```cmd
+.venv\Scripts\python.exe -m pytest -v
+```
+
+### Latest Recorded Test Result
+
+**26 tests passed**
+
+The test suite covers:
+
+- User registration and authentication.
+- Login and logout.
+- Role-based access protection.
+- ML prediction and insufficient-data handling.
+- Reminder generation and escalation.
+- Snooze limits.
+- TAKEN and SKIP responses.
+- Adherence calculations.
+- Caregiver-patient linking.
+- Unauthorized patient access protection.
+- Medicine and schedule management.
+- Administrator CSV exports.
 
 ---
 
-## 8. Running Automated Tests
+## 10. Deployment
 
-MediTrack includes a complete suite of unit and integration tests covering authentication, reminder escalation, snoozes, adherence calculation, ML inference, and caregiver authorization.
+The project source code is maintained on GitHub, and the application is being deployed using Render.
 
-Execute tests with Pytest:
-```powershell
-.\venv\Scripts\pytest -v
-```
+### Deployment Architecture
 
-Expected result:
-```
-tests/test_auth.py::test_user_registration PASSED
-tests/test_auth.py::test_login_and_logout PASSED
-tests/test_auth.py::test_invalid_login PASSED
-tests/test_auth.py::test_role_authorization_protection PASSED
-tests/test_ml.py::test_ml_insufficient_data PASSED
-tests/test_ml.py::test_ml_prediction_with_sufficient_history PASSED
-tests/test_reminders.py::test_generate_daily_reminders PASSED
-tests/test_reminders.py::test_snooze_and_max_snoozes PASSED
-tests/test_reminders.py::test_dose_taken_and_skipped PASSED
-tests/test_reminders.py::test_escalation_and_missed_dose_alert PASSED
-tests/test_reminders.py::test_adherence_calculation PASSED
-tests/test_routes.py::test_caregiver_linking_patient PASSED
-tests/test_routes.py::test_caregiver_unauthorized_patient_access PASSED
-tests/test_routes.py::test_manage_medicine_and_schedule_flow PASSED
-tests/test_routes.py::test_admin_csv_exports PASSED
+| Component | Service |
+|---|---|
+| Source Code | GitHub |
+| Web Application | Render |
+| Production Database | Neon PostgreSQL |
+| Backend Framework | Flask |
+| Application Server | Gunicorn |
 
-====================== 15 passed in 8.34s ======================
-```
+**GitHub Repository:**  
+https://github.com/aditithakare2008/MediTrack
+
+The deployed application requires appropriate environment variables, including the production database URL and a secure secret key.
+
+**Deployment Note:** The free hosting configuration is intended for demonstration and evaluation. Free services may sleep during inactivity, and background reminder scheduling is not guaranteed to operate continuously.
 
 ---
 
-## 9. Limitations & Future Roadmap
+## 11. Limitations and Future Enhancements
 
-1. **Browser Notifications & Web Push:** Currently uses in-app visual and sound cues and caregiver alert feeds. Future versions can integrate Web Push API / Service Workers for background operating system notifications.
-2. **Wearable IoT Ingestion Tracking:** Integration with smart blister packs or Bluetooth pill dispensers to supplement patient self-reporting.
-3. **SMS & WhatsApp Alerts:** Extension using Twilio or WhatsApp Business API to deliver urgent missed-dose notices directly to caregiver phones.
-4. **Multi-Language Accessibility:** Adding localization (Hindi, Marathi, Spanish, etc.) for elderly patients and diverse healthcare settings.
+Potential future improvements include:
+
+1. **Browser Push Notifications:** Integration with Service Workers and the Web Push API for background operating-system notifications.
+2. **Wearable and IoT Integration:** Smart pill dispensers and connected medication devices.
+3. **SMS and WhatsApp Alerts:** Additional caregiver notification channels.
+4. **Multilingual Accessibility:** Support for Hindi, Marathi and other languages.
+5. **Improved Deployment Reliability:** Dedicated background workers and dependable notification infrastructure.
+
+---
+
+## 12. Scope and Disclaimer
+
+MediTrack is a medicine-adherence behavioral monitoring and reminder-support system.
+
+- It is not a medical diagnostic device.
+- It does not prescribe medicines or recommend treatment changes.
+- It does not verify whether a patient has physically swallowed a medicine.
+- Dose confirmations are based on patient-recorded responses.
+- ML predictions are estimates of potential non-response, not medical conclusions.
+
+The application should not replace professional medical advice or dependable clinical medication-monitoring arrangements.
+
+---
+
+## 13. Author
+
+**Aditi Thakare**
+
+Information Technology  
+Government Polytechnic Nagpur
+
+GitHub: [@aditithakare2008](https://github.com/aditithakare2008)
+
+---
+
+*Developed to explore the application of web technologies, Machine Learning and data-driven monitoring in medicine-adherence support.*
