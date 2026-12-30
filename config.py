@@ -66,6 +66,10 @@ class TestingConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_recycle': 240,
+    }
 
     # Never allow the development fallback secret in production.
     SECRET_KEY = os.environ.get('SECRET_KEY')
